@@ -29,7 +29,10 @@ def upgrade() -> None:
         if "fk_users_workspace_owner" not in fks:
             op.create_foreign_key("fk_users_workspace_owner", "users", "users", ["workspace_owner_id"], ["id"])
 
-    op.execute("UPDATE users SET role = 'admin' WHERE is_admin = 1 OR is_admin = true")
+    if bind.dialect.name == "sqlite":
+        op.execute("UPDATE users SET role = 'admin' WHERE is_admin = 1")
+    else:
+        op.execute("UPDATE users SET role = 'admin' WHERE is_admin IS TRUE")
 
 
 def downgrade() -> None:
