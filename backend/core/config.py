@@ -3,8 +3,20 @@ import os
 
 load_dotenv()
 
+def normalize_database_url(raw_url: str | None) -> str | None:
+    """Normalize managed Postgres URLs (Neon/Supabase/Railway/Render) to SQLAlchemy psycopg v3 driver."""
+    if not raw_url:
+        return raw_url
+    url = raw_url.strip()
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url[len("postgresql://"):]
+    return url
+
+
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-DATABASE_URL = os.getenv("DATABASE_URL")
+DATABASE_URL = normalize_database_url(os.getenv("DATABASE_URL"))
 E2B_API_KEY = os.getenv("E2B_API_KEY")
 MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI")
 SECRET_KEY = os.getenv("SECRET_KEY")
