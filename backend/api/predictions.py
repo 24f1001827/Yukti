@@ -106,16 +106,22 @@ def confirm_chat_action(
             raise HTTPException(status_code=400, detail="Price exceeds max_price guardrail")
         product.base_price = round(price, 2)
         db.commit()
+        from core.observability import telemetry
+
+        telemetry.record_ai_proposal_confirmed()
         return {"status": "applied", "message": f"Updated {product_id} base price to ${product.base_price}"}
 
     if payload.action_type == "create_ab_test":
         from api.ab_tests import ABTestCreate, create_ab_test
+        from core.observability import telemetry
 
         req = ABTestCreate(**params)
         created = create_ab_test(req, db=db, current_user=current_user)
+        telemetry.record_ai_proposal_confirmed()
         return {"status": "created", "message": f"Started A/B test '{created['name']}'", "ab_test": created}
 
     if payload.action_type == "add_calendar_event":
+        from core.observability import telemetry
         date_str = str(params.get("date", "")).strip()
         if not date_str:
             raise HTTPException(status_code=400, detail="date is required")
@@ -141,6 +147,7 @@ def confirm_chat_action(
                 )
             )
         db.commit()
+        telemetry.record_ai_proposal_confirmed()
         return {"status": "saved", "message": f"Saved calendar event for {date_str}"}
 
     raise HTTPException(status_code=400, detail="Unsupported action")

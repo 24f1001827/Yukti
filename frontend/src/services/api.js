@@ -8,6 +8,10 @@ const api = axios.create({
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    const reqId = error?.response?.headers?.['x-request-id']
+    if (reqId) {
+      error.requestId = reqId
+    }
     return Promise.reject(error)
   }
 )

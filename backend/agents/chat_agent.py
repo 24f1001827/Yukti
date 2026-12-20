@@ -1,4 +1,5 @@
 import json
+import time
 from typing import Any, Optional
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
@@ -7,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from core.database_models import ABTest, BusinessCalendar, Notification, Product
 from core.logger import get_logger
+from core.observability import get_request_id, telemetry
 from ml.strategist import _has_configured_llm_key
 from services.analytics import (
     compare_periods,
@@ -553,53 +555,90 @@ Guidelines:
     def chat(message: str, history: list) -> dict[str, Any]:
         collected_proposals.clear()
         collected_charts.clear()
+        t0 = time.perf_counter()
 
         if not _has_configured_llm_key():
-            return _fallback_answer(message)
+            ans = _fallback_answer(message)
+            telemetry.record_ai_chat(
+                used_llm=False,
+                duration_ms=(time.perf_counter() - t0) * 1000.0,
+                tool_calls=0,
+                proposals=len(ans.get("proposals", [])),
+            )
+            return ans
 
         from core.llm import get_llm
 
-        llm = get_llm()
-        llm_with_tools = llm.bind_tools(tools)
-
-        messages: list[Any] = [SystemMessage(content=context)]
-        for msg in history:
-            if msg["role"] == "user":
-                messages.append(HumanMessage(content=msg["content"]))
-            else:
-                messages.append(AIMessage(content=msg["content"]))
-        messages.append(HumanMessage(content=message))
-
-        tool_map = {t.name: t for t in tools}
-        response = llm_with_tools.invoke(messages)
-
-        for _ in range(4):
-            tool_calls = getattr(response, "tool_calls", None)
-            if not tool_calls:
-                break
-            messages.append(response)
-            for tool_call in tool_calls:
-                tool_name = tool_call["name"]
-                tool_args = tool_call.get("args", {})
-                target_tool = tool_map.get(tool_name)
-                tool_result = target_tool.invoke(tool_args) if target_tool else f"Unknown tool: {tool_name}"
-                logger.info(
-                    f"Chat tool call | user={user_id} | tool={tool_name} | args={json.dumps(tool_args)} | result_preview={str(tool_result)[:240]}"
-                )
-                messages.append(ToolMessage(content=str(tool_result), tool_call_id=tool_call["id"]))
-            response = llm_with_tools.invoke(messages)
-
-        # If model still requested tools on the 4th iteration, force a final answer without tools
-        if getattr(response, "tool_calls", None):
-            messages.append(
-                SystemMessage(content="Tool call limit reached. Provide your best final answer using only the tool results already gathered.")
-            )
-            response = llm.invoke(messages)
-
-        return {
-            "response": response.content,
-            "proposals": list(collected_proposals),
-            "charts": list(collected_charts),
+        tool_calls_executed = 0
+        run_cfg = {
+            "run_name": "yukti_business_advisor",
+            "tags": ["yukti-advisor", f"role:{user_role}"],
+            "metadata": {
+                "workspace_id": user_id,
+                "role": user_role,
+                "request_id": get_request_id(),
+            },
         }
+
+        try:
+            llm = get_llm()
+            llm_with_tools = llm.bind_tools(tools)
+
+            messages: list[Any] = [SystemMessage(content=context)]
+            for msg in history:
+                if msg["role"] == "user":
+                    messages.append(HumanMessage(content=msg["content"]))
+                else:
+                    messages.append(AIMessage(content=msg["content"]))
+            messages.append(HumanMessage(content=message))
+
+            tool_map = {t.name: t for t in tools}
+            response = llm_with_tools.invoke(messages, config=run_cfg)
+
+            for _ in range(4):
+                tool_calls = getattr(response, "tool_calls", None)
+                if not tool_calls:
+                    break
+                messages.append(response)
+                for tool_call in tool_calls:
+                    tool_calls_executed += 1
+                    tool_name = tool_call["name"]
+                    tool_args = tool_call.get("args", {})
+                    target_tool = tool_map.get(tool_name)
+                    tool_result = target_tool.invoke(tool_args) if target_tool else f"Unknown tool: {tool_name}"
+                    logger.info(
+                        f"Chat tool call | user={user_id} | tool={tool_name} | args={json.dumps(tool_args)} | result_preview={str(tool_result)[:240]}"
+                    )
+                    messages.append(ToolMessage(content=str(tool_result), tool_call_id=tool_call["id"]))
+                response = llm_with_tools.invoke(messages, config=run_cfg)
+
+            # If model still requested tools on the 4th iteration, force a final answer without tools
+            if getattr(response, "tool_calls", None):
+                messages.append(
+                    SystemMessage(content="Tool call limit reached. Provide your best final answer using only the tool results already gathered.")
+                )
+                response = llm.invoke(messages, config=run_cfg)
+
+            result = {
+                "response": response.content,
+                "proposals": list(collected_proposals),
+                "charts": list(collected_charts),
+            }
+            telemetry.record_ai_chat(
+                used_llm=True,
+                duration_ms=(time.perf_counter() - t0) * 1000.0,
+                tool_calls=tool_calls_executed,
+                proposals=len(collected_proposals),
+            )
+            return result
+        except Exception:
+            telemetry.record_ai_chat(
+                used_llm=True,
+                duration_ms=(time.perf_counter() - t0) * 1000.0,
+                tool_calls=tool_calls_executed,
+                proposals=len(collected_proposals),
+                errored=True,
+            )
+            raise
 
     return chat

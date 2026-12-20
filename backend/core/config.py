@@ -54,6 +54,20 @@ EMAIL_NOTIFICATIONS_ENABLED = os.getenv(
     "true" if SMTP_HOST else "false",
 ).lower() == "true"
 
+# Observability, Tracing & Error Reporting (all optional)
+LOG_FORMAT = os.getenv("LOG_FORMAT", "text").strip().lower()  # text | json
+SENTRY_DSN = os.getenv("SENTRY_DSN", "").strip()
+SENTRY_TRACES_SAMPLE_RATE = float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.2"))
+METRICS_TOKEN = os.getenv("METRICS_TOKEN", "").strip()
+LANGCHAIN_TRACING_V2 = os.getenv("LANGCHAIN_TRACING_V2", "false").lower() == "true"
+LANGCHAIN_API_KEY = os.getenv("LANGCHAIN_API_KEY", "").strip()
+LANGCHAIN_PROJECT = os.getenv("LANGCHAIN_PROJECT", "yukti-pricing-platform").strip()
+
+if LANGCHAIN_TRACING_V2 and LANGCHAIN_API_KEY:
+    os.environ["LANGCHAIN_TRACING_V2"] = "true"
+    os.environ["LANGCHAIN_API_KEY"] = LANGCHAIN_API_KEY
+    os.environ["LANGCHAIN_PROJECT"] = LANGCHAIN_PROJECT
+
 
 def validate_runtime_config() -> None:
     """Fail fast on missing critical security/database settings."""

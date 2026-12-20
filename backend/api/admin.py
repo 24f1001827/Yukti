@@ -567,3 +567,13 @@ def admin_send_test_email(
         return {"sent": True, "to_email": payload.to_email, "smtp_host": SMTP_HOST}
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"SMTP connection failed: {exc}")
+
+
+@router.get("/observability")
+def admin_observability_snapshot(
+    _admin: User = Depends(require_roles("admin")),
+):
+    from core.observability import telemetry
+
+    return telemetry.snapshot()
+

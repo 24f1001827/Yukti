@@ -402,6 +402,26 @@ class APIIntegrationTests(unittest.TestCase):
         del_ws = self.client.delete(f"/admin/workspaces/{pilot_id}")
         self.assertEqual(del_ws.status_code, 200)
 
+        # 17. Observability: X-Request-ID propagation, /admin/observability APM + AI telemetry, and /metrics Prometheus feed
+        custom_req = self.client.get("/health", headers={"X-Request-ID": "test-req-9876"})
+        self.assertEqual(custom_req.status_code, 200)
+        self.assertEqual(custom_req.headers.get("X-Request-ID"), "test-req-9876")
+        self.assertIsNotNone(custom_req.headers.get("X-Response-Time-Ms"))
+
+        obs_res = self.client.get("/admin/observability")
+        self.assertEqual(obs_res.status_code, 200)
+        obs_body = obs_res.json()
+        self.assertGreater(obs_body["http"]["total_requests"], 20)
+        self.assertGreaterEqual(obs_body["ai_advisor"]["total_queries"], 2)
+        self.assertTrue(any(rt["route"] == "/health" for rt in obs_body["top_routes"]))
+
+        # Unauthenticated /metrics must reject (401); Admin session gets Prometheus exposition text
+        self.assertEqual(TestClient(app).get("/metrics").status_code, 401)
+        prom_res = self.client.get("/metrics")
+        self.assertEqual(prom_res.status_code, 200)
+        self.assertIn("yukti_http_requests_total", prom_res.text)
+        self.assertIn("yukti_ai_chat_queries_total", prom_res.text)
+
 
 if __name__ == "__main__":
     unittest.main()

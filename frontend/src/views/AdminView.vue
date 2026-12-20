@@ -229,6 +229,98 @@ python manage_admin.py promote founder@yourdomain.com
 python manage_admin.py create ops@yourdomain.com --name "Ops Admin" --password "StrongPassword123!"</pre>
           </div>
         </div>
+
+        <!-- TAB 5: OBSERVABILITY & APM -->
+        <div v-else-if="activeTab === 'observability'" style="padding: 22px 24px">
+          <div class="sys-grid">
+            <div class="sys-card">
+              <span class="sys-label">HTTP Latency (p50 · p95 · p99)</span>
+              <strong class="sys-val pi-mono">
+                {{ obs?.http?.p50_ms ?? 0 }}ms · {{ obs?.http?.p95_ms ?? 0 }}ms · {{ obs?.http?.p99_ms ?? 0 }}ms
+              </strong>
+              <span class="sys-note">
+                Avg {{ obs?.http?.avg_ms ?? 0 }}ms across {{ (obs?.http?.total_requests ?? 0).toLocaleString('en-US') }} requests
+              </span>
+            </div>
+
+            <div class="sys-card">
+              <span class="sys-label">Traffic &amp; Error Rate</span>
+              <strong class="sys-val pi-mono">
+                {{ obs?.http?.error_5xx_rate_pct ?? 0 }}% <span style="font-size: 12px; font-weight: 500; color: var(--ink-3)">5xx rate</span>
+              </strong>
+              <span class="sys-badge" :class="(obs?.http?.status_5xx || 0) === 0 ? 'ok' : 'warn'">
+                2xx: {{ obs?.http?.status_2xx ?? 0 }} · 4xx: {{ obs?.http?.status_4xx ?? 0 }} · 5xx: {{ obs?.http?.status_5xx ?? 0 }}
+              </span>
+            </div>
+
+            <div class="sys-card">
+              <span class="sys-label">Yukti AI Advisor Telemetry</span>
+              <strong class="sys-val pi-mono">
+                {{ obs?.ai_advisor?.total_queries ?? 0 }} queries
+              </strong>
+              <span class="sys-note">
+                {{ obs?.ai_advisor?.tool_calls ?? 0 }} tool calls · {{ obs?.ai_advisor?.proposals_confirmed ?? 0 }}/{{ obs?.ai_advisor?.proposals_created ?? 0 }} actions approved · p95 {{ obs?.ai_advisor?.p95_ms ?? 0 }}ms
+              </span>
+            </div>
+
+            <div class="sys-card">
+              <span class="sys-label">Process Uptime &amp; Prometheus</span>
+              <strong class="sys-val pi-mono">
+                {{ formatUptime(obs?.uptime_seconds) }}
+              </strong>
+              <div style="display: flex; align-items: center; gap: 8px; margin-top: 2px">
+                <n-button size="tiny" secondary :loading="loadingMetrics" @click="openMetricsPreview">
+                  Inspect /metrics
+                </n-button>
+                <span class="sys-note">{{ obs?.http?.in_flight ?? 0 }} in-flight</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Integrations Strip -->
+          <div class="obs-integrations">
+            <span class="obs-chip ok">X-Request-ID Correlation: Active</span>
+            <span class="obs-chip ok">Prometheus /metrics: Active</span>
+            <span class="obs-chip" :class="obs?.integrations?.langsmith_enabled ? 'ok' : ''">
+              LangSmith Tracing: {{ obs?.integrations?.langsmith_enabled ? `Active (${obs.integrations.langsmith_project})` : 'Standby (LANGCHAIN_TRACING_V2)' }}
+            </span>
+            <span class="obs-chip" :class="obs?.integrations?.sentry_active ? 'ok' : ''">
+              Sentry Alerting: {{ obs?.integrations?.sentry_active ? 'Active' : 'Standby (SENTRY_DSN)' }}
+            </span>
+            <span class="obs-chip" :class="obs?.integrations?.mlflow_configured ? 'ok' : ''">
+              MLflow Registry: {{ obs?.integrations?.mlflow_configured ? 'Connected' : 'Local Bundles' }}
+            </span>
+            <span class="obs-chip">
+              Log Format: {{ (obs?.integrations?.log_format || 'text').toUpperCase() }}
+            </span>
+          </div>
+
+          <!-- Top Routes Latency Breakdown -->
+          <h3 class="sub-heading" style="margin-top: 20px">Endpoint Latency &amp; Status Breakdown</h3>
+          <n-data-table
+            :columns="routeColumns"
+            :data="obs?.top_routes || []"
+            :bordered="false"
+            :striped="true"
+            size="small"
+            :pagination="{ pageSize: 10 }"
+          />
+
+          <!-- Recent Error Feed -->
+          <h3 class="sub-heading" style="margin-top: 22px">Recent 4xx / 5xx Request Events</h3>
+          <div v-if="!obs?.recent_errors?.length" class="diag-card" style="color: var(--ink-3); font-size: 12.5px">
+            Zero abnormal HTTP errors recorded since server startup.
+          </div>
+          <n-data-table
+            v-else
+            :columns="errorColumns"
+            :data="obs.recent_errors"
+            :bordered="false"
+            :striped="true"
+            size="small"
+            :pagination="{ pageSize: 8 }"
+          />
+        </div>
       </div>
     </Motion>
 
@@ -290,6 +382,14 @@ python manage_admin.py create ops@yourdomain.com --name "Ops Admin" --password "
         </div>
       </div>
     </n-modal>
+
+    <!-- Raw Prometheus /metrics Modal -->
+    <n-modal v-model:show="showMetricsModal" preset="card" title="Prometheus Exposition (/metrics)" style="width: 680px">
+      <p style="margin: 0 0 10px; font-size: 12.5px; color: var(--ink-3)">
+        Point Prometheus, Grafana Alloy, or Datadog at <code class="pi-mono">GET /metrics</code> with <code class="pi-mono">Authorization: Bearer $METRICS_TOKEN</code>.
+      </p>
+      <pre class="code-block pi-mono" style="max-height: 380px; overflow-y: auto">{{ rawMetricsText }}</pre>
+    </n-modal>
   </AppShell>
 </template>
 
@@ -302,6 +402,7 @@ import {
   Building2,
   Clock,
   Cpu,
+  Gauge,
   Mail,
   RefreshCw,
   Search,
@@ -329,10 +430,14 @@ const authStore = useAuthStore()
 const loading = ref(false)
 const activeTab = ref('workspaces')
 const overview = ref(null)
+const obs = ref(null)
 const workspaces = ref([])
 const jobs = ref([])
 const emailRuns = ref([])
 const wsSearch = ref('')
+const showMetricsModal = ref(false)
+const rawMetricsText = ref('')
+const loadingMetrics = ref(false)
 
 // Provision Modal
 const showProvisionModal = ref(false)
@@ -359,6 +464,7 @@ const sendingTestEmail = ref(false)
 const tabItems = computed(() => [
   { key: 'workspaces', label: 'Workspaces', icon: Building2, count: workspaces.value.length },
   { key: 'jobs', label: 'Forecast Engine', icon: Cpu, count: jobs.value.length },
+  { key: 'observability', label: 'Observability', icon: Gauge, count: obs.value?.http?.status_5xx || null },
   { key: 'email', label: 'Email & Scheduler', icon: Mail, count: emailRuns.value.length },
   { key: 'system', label: 'System & Setup', icon: Activity, count: null },
 ])
@@ -601,19 +707,121 @@ const emailColumns = [
   },
 ]
 
+const routeColumns = [
+  {
+    title: 'Method',
+    key: 'method',
+    width: 90,
+    render: (r) => h('span', { class: 'pi-sku-pill' }, r.method),
+  },
+  {
+    title: 'Route Template',
+    key: 'route',
+    render: (r) => h('span', { class: 'pi-mono', style: 'font-size:12px;color:var(--ink)' }, r.route),
+  },
+  {
+    title: 'Calls',
+    key: 'calls',
+    render: (r) => h('strong', { class: 'pi-mono' }, r.calls),
+  },
+  {
+    title: 'Avg Latency',
+    key: 'avg_ms',
+    render: (r) => h('span', { class: 'pi-mono' }, `${r.avg_ms}ms`),
+  },
+  {
+    title: 'Max Latency',
+    key: 'max_ms',
+    render: (r) => h('span', { class: 'pi-mono' }, `${r.max_ms}ms`),
+  },
+  {
+    title: '4xx',
+    key: 'errors_4xx',
+    render: (r) =>
+      h('span', { class: 'pi-mono', style: r.errors_4xx > 0 ? 'color:var(--warn)' : 'color:var(--ink-4)' }, r.errors_4xx),
+  },
+  {
+    title: '5xx',
+    key: 'errors_5xx',
+    render: (r) =>
+      h('strong', { class: 'pi-mono', style: r.errors_5xx > 0 ? 'color:var(--danger)' : 'color:var(--ink-4)' }, r.errors_5xx),
+  },
+]
+
+const errorColumns = [
+  {
+    title: 'Timestamp',
+    key: 'timestamp',
+    width: 155,
+    render: (r) => h('span', { class: 'pi-mono', style: 'font-size:11.5px' }, formatDate(r.timestamp)),
+  },
+  {
+    title: 'Request ID',
+    key: 'request_id',
+    width: 140,
+    render: (r) => h('span', { class: 'pi-sku-pill' }, r.request_id),
+  },
+  {
+    title: 'Endpoint',
+    key: 'path',
+    render: (r) => h('span', { class: 'pi-mono', style: 'font-size:12px' }, `${r.method} ${r.path}`),
+  },
+  {
+    title: 'Status',
+    key: 'status_code',
+    width: 90,
+    render: (r) =>
+      h(
+        NTag,
+        { type: r.status_code >= 500 ? 'error' : 'warning', size: 'tiny', round: true },
+        { default: () => String(r.status_code) }
+      ),
+  },
+  {
+    title: 'Duration',
+    key: 'duration_ms',
+    width: 100,
+    render: (r) => h('span', { class: 'pi-mono' }, `${r.duration_ms}ms`),
+  },
+]
+
+function formatUptime(sec) {
+  const s = Math.max(0, Math.floor(Number(sec || 0)))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  if (h > 0) return `${h}h ${m}m`
+  if (m > 0) return `${m}m ${s % 60}s`
+  return `${s}s`
+}
+
+async function openMetricsPreview() {
+  loadingMetrics.value = true
+  try {
+    const res = await api.get('/metrics', { responseType: 'text' })
+    rawMetricsText.value = typeof res.data === 'string' ? res.data : JSON.stringify(res.data, null, 2)
+    showMetricsModal.value = true
+  } catch (err) {
+    toast.error(err.response?.data?.detail || 'Could not fetch /metrics')
+  } finally {
+    loadingMetrics.value = false
+  }
+}
+
 async function loadAll() {
   loading.value = true
   try {
-    const [ovRes, wsRes, jobsRes, emRes] = await Promise.all([
+    const [ovRes, wsRes, jobsRes, emRes, obsRes] = await Promise.all([
       api.get('/admin/overview'),
       api.get('/admin/workspaces'),
       api.get('/admin/jobs'),
       api.get('/admin/email-runs'),
+      api.get('/admin/observability'),
     ])
     overview.value = ovRes.data
     workspaces.value = wsRes.data?.workspaces || []
     jobs.value = jobsRes.data?.jobs || []
     emailRuns.value = emRes.data?.runs || []
+    obs.value = obsRes.data
   } catch (err) {
     toast.error(err.response?.data?.detail || 'Failed to load Admin Console data')
   } finally {
@@ -1006,5 +1214,27 @@ onMounted(loadAll)
   font-size: 11.5px;
   color: var(--ink-2);
   line-height: 1.45;
+}
+
+.obs-integrations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.obs-chip {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--hairline);
+  color: var(--ink-3);
+}
+
+.obs-chip.ok {
+  background: var(--pos-soft);
+  border-color: var(--brand-border);
+  color: var(--pos);
 }
 </style>
