@@ -48,6 +48,7 @@ class OrderCreate(BaseModel):
     line_items: List[LineItemInput]
 
 
+@router.post("", include_in_schema=False)
 @router.post("/")
 def create_order(
     order: OrderCreate,
@@ -133,6 +134,7 @@ def create_order(
     }
 
 
+@router.get("", include_in_schema=False)
 @router.get("/")
 def get_orders(
     limit: int = Query(default=50, ge=1, le=500),

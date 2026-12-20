@@ -87,6 +87,7 @@ def _serialize_product(p: Product, hide_financials: bool = False) -> dict:
     }
 
 
+@router.post("", include_in_schema=False)
 @router.post("/")
 def create_product(
     product: ProductCreate,
@@ -108,6 +109,7 @@ def create_product(
     return _serialize_product(db_product)
 
 
+@router.get("", include_in_schema=False)
 @router.get("/")
 def get_products(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     ws_id = get_workspace_id(current_user)

@@ -10,6 +10,7 @@ from core.notifications import evaluate_inventory_notifications
 router = APIRouter()
 
 
+@router.get("", include_in_schema=False)
 @router.get("/")
 def list_notifications(
     unread_only: bool = Query(default=False),

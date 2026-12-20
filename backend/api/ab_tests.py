@@ -187,6 +187,7 @@ def _redact_ab_profit(data: dict) -> dict:
     return data
 
 
+@router.get("", include_in_schema=False)
 @router.get("/")
 def list_ab_tests(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     ws_id = get_workspace_id(current_user)
@@ -201,6 +202,7 @@ def list_ab_tests(db: Session = Depends(get_db), current_user: User = Depends(ge
     return [_redact_ab_profit(r) if hide else r for r in results]
 
 
+@router.post("", include_in_schema=False)
 @router.post("/")
 def create_ab_test(
     payload: ABTestCreate,

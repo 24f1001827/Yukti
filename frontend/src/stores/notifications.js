@@ -13,7 +13,7 @@ export const useNotificationsStore = defineStore('notifications', {
     async fetchNotifications() {
       this.loading = true
       try {
-        const res = await api.get('/notifications/')
+        const res = await api.get('/notifications')
         this.items = res.data.items || []
         this.unreadCount = res.data.unread_count || 0
         this.emailEnabled = Boolean(res.data.email_enabled)

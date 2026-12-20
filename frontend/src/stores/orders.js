@@ -7,7 +7,7 @@ export const useOrdersStore = defineStore('orders', () => {
   const summary = ref(null)
 
   async function fetchOrders(limit = 50) {
-    const res = await api.get(`/orders/?limit=${limit}`)
+    const res = await api.get(`/orders?limit=${limit}`)
     orders.value = res.data
     return res.data
   }
@@ -19,7 +19,7 @@ export const useOrdersStore = defineStore('orders', () => {
   }
 
   async function createOrder(order) {
-    const res = await api.post('/orders/', order)
+    const res = await api.post('/orders', order)
     return res.data
   }
 

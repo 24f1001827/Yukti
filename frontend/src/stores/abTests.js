@@ -11,7 +11,7 @@ export const useABTestsStore = defineStore('abTests', {
     async fetchTests() {
       this.loading = true
       try {
-        const res = await api.get('/ab-tests/')
+        const res = await api.get('/ab-tests')
         this.tests = res.data || []
       } finally {
         this.loading = false
@@ -19,7 +19,7 @@ export const useABTestsStore = defineStore('abTests', {
     },
 
     async createTest(payload) {
-      const res = await api.post('/ab-tests/', payload)
+      const res = await api.post('/ab-tests', payload)
       await this.fetchTests()
       return res.data
     },

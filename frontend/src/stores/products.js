@@ -6,13 +6,13 @@ export const useProductsStore = defineStore('products', () => {
   const products = ref([])
 
   async function fetchProducts() {
-    const response = await api.get('/products/')
+    const response = await api.get('/products')
     products.value = response.data
     return response.data
   }
 
   async function createProduct(product) {
-    const response = await api.post('/products/', product)
+    const response = await api.post('/products', product)
     products.value.push(response.data)
     return response.data
   }
