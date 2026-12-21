@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from core.config import EMAIL_NOTIFICATIONS_ENABLED, SMTP_HOST
+from core.config import EMAIL_NOTIFICATIONS_ENABLED
+from core.mailer import is_email_configured
 from core.database import get_db
 from core.database_models import Notification, User
 from core.dependencies import get_current_user, get_workspace_id
@@ -30,7 +31,7 @@ def list_notifications(
     )
     return {
         "unread_count": unread_count,
-        "email_enabled": bool(EMAIL_NOTIFICATIONS_ENABLED and SMTP_HOST),
+        "email_enabled": bool(EMAIL_NOTIFICATIONS_ENABLED and is_email_configured()),
         "items": [
             {
                 "id": n.id,

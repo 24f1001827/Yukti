@@ -105,14 +105,14 @@
             <div class="diag-card">
               <div class="diag-head">
                 <Mail :size="16" style="color: var(--brand)" />
-                <strong>Live Outbound SMTP Test</strong>
+                <strong>Live Outbound Email Test</strong>
               </div>
               <p class="diag-sub">
                 <template v-if="overview?.system?.smtp_configured">
-                  Connected to <code class="pi-mono">{{ overview.system.smtp_host }}</code> (from <code class="pi-mono">{{ overview.system.smtp_from }}</code>)
+                  Transport: <code class="pi-mono">{{ overview.system.smtp_host }}</code> (sender <code class="pi-mono">{{ overview.system.smtp_from }}</code>)
                 </template>
                 <template v-else>
-                  <code>SMTP_HOST</code> is not set in <code>.env</code> yet. Configure Resend, Brevo, or a Gmail App Password to send live emails.
+                  Set <code>BREVO_API_KEY</code> (recommended on Render Free — uses HTTPS port 443), <code>RESEND_API_KEY</code>, or <code>SMTP_HOST</code>.
                 </template>
               </p>
               <div class="smtp-row">

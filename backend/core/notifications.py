@@ -21,24 +21,18 @@ logger = get_logger(__name__)
 
 
 def send_email_notification(to_email: str, subject: str, body: str) -> bool:
-    """Send an email alert via SMTP when configured. Never raises on failure."""
-    if not EMAIL_NOTIFICATIONS_ENABLED or not SMTP_HOST or not to_email:
+    """Send an email alert via Brevo HTTPS API, Resend HTTPS API, or SMTP when configured. Never raises on failure."""
+    from core.mailer import is_email_configured, send_email_message
+
+    if not EMAIL_NOTIFICATIONS_ENABLED or not is_email_configured() or not to_email:
         return False
 
-    msg = EmailMessage()
-    msg["From"] = SMTP_FROM_EMAIL
-    msg["To"] = to_email
-    msg["Subject"] = subject
-    msg.set_content(body)
-
     try:
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
-            if SMTP_USE_TLS:
-                server.starttls()
-            if SMTP_USER and SMTP_PASSWORD:
-                server.login(SMTP_USER, SMTP_PASSWORD)
-            server.send_message(msg)
-        logger.info(f"Sent alert email to {to_email}: {subject}")
+        send_email_message(
+            recipients=[to_email],
+            subject=subject,
+            text_body=body,
+        )
         return True
     except Exception as exc:
         logger.warning(f"Failed to send alert email to {to_email}: {exc}")

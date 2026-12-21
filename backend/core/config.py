@@ -54,16 +54,19 @@ REDIS_URL = os.getenv("REDIS_URL", "").strip()
 JOB_QUEUE_BACKEND = os.getenv("JOB_QUEUE_BACKEND", "auto").strip().lower()  # auto | redis | inline
 JOB_QUEUE_NAME = os.getenv("JOB_QUEUE_NAME", "pricing-training").strip()
 
-# Email / SMTP Notifications (optional)
+# Email / Outbound Delivery (HTTPS APIs work on Render Free where SMTP 587 is blocked)
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+EMAIL_FROM_NAME = os.getenv("EMAIL_FROM_NAME", "Yukti Intelligence").strip()
 SMTP_HOST = os.getenv("SMTP_HOST", "").strip()
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER = os.getenv("SMTP_USER", "").strip()
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").strip()
-SMTP_FROM_EMAIL = os.getenv("SMTP_FROM_EMAIL", SMTP_USER or "alerts@pricing-ai.local").strip()
+SMTP_FROM_EMAIL = os.getenv("SMTP_FROM_EMAIL", SMTP_USER or "alerts@yukti.local").strip()
 SMTP_USE_TLS = os.getenv("SMTP_USE_TLS", "true").lower() == "true"
 EMAIL_NOTIFICATIONS_ENABLED = os.getenv(
     "EMAIL_NOTIFICATIONS_ENABLED",
-    "true" if SMTP_HOST else "false",
+    "true" if (BREVO_API_KEY or RESEND_API_KEY or SMTP_HOST) else "false",
 ).lower() == "true"
 
 # Observability, Tracing & Error Reporting (all optional)

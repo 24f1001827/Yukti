@@ -322,18 +322,15 @@ def verify_password_reset_token(token: str, db: Session) -> User:
 
 
 def _send_password_reset_email(to_email: str, user_name: str, reset_url: str) -> bool:
-    if not SMTP_HOST:
+    from core.mailer import is_email_configured, send_email_message
+
+    if not is_email_configured():
         logger.warning(
-            "[Yukti Password Reset] SMTP_HOST is not configured. Reset link for %s: %s",
+            "[Yukti Password Reset] Outbound email is not configured. Reset link for %s: %s",
             to_email,
             reset_url,
         )
         return False
-
-    msg = EmailMessage()
-    msg["From"] = SMTP_FROM_EMAIL
-    msg["To"] = to_email
-    msg["Subject"] = "[Yukti] Reset your workspace password"
 
     plain_body = (
         f"Hi {user_name},\n\n"
@@ -373,17 +370,13 @@ def _send_password_reset_email(to_email: str, user_name: str, reset_url: str) ->
   </body>
 </html>
 """
-    msg.set_content(plain_body)
-    msg.add_alternative(html_body, subtype="html")
-
     try:
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
-            if SMTP_USE_TLS:
-                server.starttls()
-            if SMTP_USER and SMTP_PASSWORD:
-                server.login(SMTP_USER, SMTP_PASSWORD)
-            server.send_message(msg)
-        logger.info("Sent password reset email to %s", to_email)
+        send_email_message(
+            recipients=[to_email],
+            subject="[Yukti] Reset your workspace password",
+            text_body=plain_body,
+            html_body=html_body,
+        )
         return True
     except Exception as exc:
         logger.warning("Failed to send password reset email to %s: %s", to_email, exc)
@@ -396,6 +389,8 @@ def forgot_password(
     request: Request,
     db: Session = Depends(get_db),
 ):
+    from core.mailer import is_email_configured
+
     _check_rate_limit(request, "forgot_password")
     email = str(payload.email).lower()
     user = db.query(User).filter(User.email == email).first()
@@ -406,7 +401,7 @@ def forgot_password(
 
     return {
         "message": "If an account exists for that email address, password reset instructions have been sent.",
-        "smtp_configured": bool(SMTP_HOST),
+        "smtp_configured": is_email_configured(),
     }
 
 

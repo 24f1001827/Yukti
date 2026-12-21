@@ -52,6 +52,7 @@ from core.database_models import (
     WorkspaceHealth,
 )
 from core.dependencies import require_roles
+from core.mailer import email_provider_display, is_email_configured, send_email_message
 from core.scheduler import scheduler
 from models.schemas import (
     AdminProvisionWorkspaceRequest,
@@ -269,9 +270,9 @@ def admin_overview(
             "scheduler_jobs": sched_jobs,
             "job_queue_backend": JOB_QUEUE_BACKEND,
             "redis_configured": bool(REDIS_URL),
-            "smtp_configured": bool(SMTP_HOST),
-            "smtp_host": SMTP_HOST or None,
-            "smtp_from": SMTP_FROM_EMAIL if SMTP_HOST else None,
+            "smtp_configured": is_email_configured(),
+            "smtp_host": email_provider_display(),
+            "smtp_from": SMTP_FROM_EMAIL if is_email_configured() else None,
             "email_notifications_enabled": EMAIL_NOTIFICATIONS_ENABLED,
             "llm_provider": LLM_PROVIDER or "groq",
             "llm_key_configured": _llm_key_present(),
@@ -540,33 +541,27 @@ def admin_send_test_email(
     payload: AdminTestEmailRequest,
     current_admin: User = Depends(require_roles("admin")),
 ):
-    if not SMTP_HOST:
+    if not is_email_configured():
         raise HTTPException(
             status_code=400,
-            detail="SMTP_HOST is not configured in backend environment variables (.env).",
+            detail="Outbound email is not configured (set BREVO_API_KEY, RESEND_API_KEY, or SMTP_HOST in environment variables).",
         )
 
-    msg = EmailMessage()
-    msg["From"] = SMTP_FROM_EMAIL
-    msg["To"] = payload.to_email
-    msg["Subject"] = "[Yukti Admin] Outbound SMTP Test Successful"
-    msg.set_content(
-        f"Hello,\n\n"
-        f"This is a live diagnostic email triggered from the Yukti Admin Console by {current_admin.email}.\n"
-        f"Outbound email delivery via {SMTP_HOST}:{SMTP_PORT} is working properly.\n\n"
-        f"— Yukti Platform Control Plane"
-    )
-
+    provider_label = email_provider_display() or "configured provider"
     try:
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
-            if SMTP_USE_TLS:
-                server.starttls()
-            if SMTP_USER and SMTP_PASSWORD:
-                server.login(SMTP_USER, SMTP_PASSWORD)
-            server.send_message(msg)
-        return {"sent": True, "to_email": payload.to_email, "smtp_host": SMTP_HOST}
+        used = send_email_message(
+            recipients=[payload.to_email],
+            subject="[Yukti Admin] Outbound Email Test Successful",
+            text_body=(
+                f"Hello,\n\n"
+                f"This is a live diagnostic email triggered from the Yukti Admin Console by {current_admin.email}.\n"
+                f"Outbound email delivery via {provider_label} is working properly.\n\n"
+                f"— Yukti Platform Control Plane"
+            ),
+        )
+        return {"sent": True, "to_email": payload.to_email, "provider": used}
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"SMTP connection failed: {exc}")
+        raise HTTPException(status_code=502, detail=str(exc))
 
 
 @router.get("/observability")
