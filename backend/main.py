@@ -63,7 +63,13 @@ app.include_router(team_router, prefix="/team", tags=["team"])
 app.include_router(admin_router, prefix="/admin", tags=["admin"])
 
 
-@app.get("/health")
+@app.api_route("/ping", methods=["GET", "HEAD"], status_code=204)
+def keep_alive_ping():
+    """Zero-byte, DB-free liveness ping so Render stays warm without burning Neon DB compute hours."""
+    return Response(status_code=204)
+
+
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health_check(db: Session = Depends(get_db)):
     try:
         db.execute(text("SELECT 1"))

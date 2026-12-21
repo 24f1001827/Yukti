@@ -319,8 +319,8 @@ class ObservabilityMiddleware(BaseHTTPMiddleware):
 
             matched_route = request.scope.get("route")
             route_path = getattr(matched_route, "path", None) or request.url.path
-            # Skip recording /metrics scrape calls from polluting business API percentiles
-            if route_path != "/metrics":
+            # Skip recording /metrics and /ping keep-alive calls from polluting business API percentiles
+            if route_path not in ("/metrics", "/ping"):
                 telemetry.record_http(
                     request_id=req_id,
                     method=request.method,
