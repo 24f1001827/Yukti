@@ -246,3 +246,18 @@ class ReportRun(Base):
     recipients = Column(JSON, nullable=False)
     error = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class ImportProfile(Base):
+    __tablename__ = "import_profiles"
+    __table_args__ = (
+        UniqueConstraint("user_id", "signature", name="uq_user_import_signature"),
+        Index("ix_import_profiles_user_id", "user_id"),
+    )
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    signature = Column(String, nullable=False)
+    source_hint = Column(String, nullable=True)
+    mapping = Column(JSON, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

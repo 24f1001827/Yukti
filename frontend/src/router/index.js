@@ -8,6 +8,7 @@ const routes = [
   { path: '/forgot-password', name: 'forgot-password', component: () => import('@/views/ForgotPasswordView.vue') },
   { path: '/reset-password', name: 'reset-password', component: () => import('@/views/ResetPasswordView.vue') },
   { path: '/dashboard', name: 'dashboard', component: () => import('@/views/DashboardView.vue'), meta: { requiresAuth: true } },
+  { path: '/decision-lab', name: 'decision-lab', component: () => import('@/views/DecisionLabView.vue'), meta: { requiresAuth: true } },
   { path: '/products', name: 'products', component: () => import('@/views/ProductsView.vue'), meta: { requiresAuth: true } },
   { path: '/orders', name: 'orders', component: () => import('@/views/OrdersView.vue'), meta: { requiresAuth: true } },
   { path: '/inventory', name: 'inventory', component: () => import('@/views/InventoryView.vue'), meta: { requiresAuth: true } },

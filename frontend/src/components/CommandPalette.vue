@@ -59,6 +59,7 @@ import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import {
   Boxes,
+  Compass,
   FileSpreadsheet,
   FlaskConical,
   LayoutDashboard,
@@ -116,10 +117,18 @@ const allItems = computed(() => {
     {
       id: 'nav-dash',
       title: 'Go to Overview',
-      sub: 'Revenue pulse, KPIs & forecast status',
+      sub: 'Intelligence feed, revenue pulse & forecast status',
       group: 'Navigation',
       icon: LayoutDashboard,
       run: () => router.push('/dashboard'),
+    },
+    {
+      id: 'nav-lab',
+      title: 'Open Decision Lab & Retention Watch',
+      sub: 'What-if price/cost/promo simulator & overdue repeat buyers',
+      group: 'Intelligence',
+      icon: Compass,
+      run: () => router.push('/decision-lab'),
     },
   ]
 

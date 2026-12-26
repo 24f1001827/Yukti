@@ -12,7 +12,7 @@
 
         <div class="topbar-right">
           <!-- Global Ask Yukti AI Button -->
-          <button class="copilot-btn" @click="uiStore.advisorOpen = true">
+          <button class="copilot-btn" @click="uiStore.advisorOpen = !uiStore.advisorOpen">
             <Sparkles :size="14" />
             <span>Ask Yukti</span>
             <kbd class="pi-mono">⌘J</kbd>

@@ -26,6 +26,10 @@
           <LayoutDashboard :size="16" class="rail-icon" />
           <span>Overview</span>
         </router-link>
+        <router-link to="/decision-lab" class="rail-link" @click="mobileOpen = false">
+          <Compass :size="16" class="rail-icon" />
+          <span>Decision Lab</span>
+        </router-link>
         <button
           v-if="latestJobId"
           class="rail-link"
@@ -101,6 +105,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Boxes,
+  Compass,
   FileSpreadsheet,
   FlaskConical,
   LayoutDashboard,

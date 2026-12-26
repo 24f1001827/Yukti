@@ -4,7 +4,7 @@
       <RouterView />
       <CommandPalette />
       <AdvisorDrawer />
-      <Toaster :theme="uiStore.theme" rich-colors position="bottom-right" />
+      <Toaster :theme="uiStore.theme" rich-colors position="top-right" />
     </n-message-provider>
   </n-config-provider>
 </template>

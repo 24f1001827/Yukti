@@ -9,6 +9,15 @@
         <Sliders :size="13" />
         Goal: Maximize {{ goalLabel }}
       </span>
+      <n-button
+        v-if="predictions"
+        secondary
+        size="medium"
+        @click="askYuktiAboutCurve"
+      >
+        <template #icon><Sparkles :size="14" /></template>
+        Ask Yukti Why
+      </n-button>
     </template>
 
     <div v-if="loading" class="loading-box pi-surface">
@@ -138,190 +147,107 @@
         </section>
       </Motion>
 
-      <div class="insights-stage">
-        <!-- Left Column: ECharts Curve, Recommendations, Outlook -->
-        <div class="insights-main">
-          <!-- Interactive Price vs Revenue ECharts Curve -->
-          <section class="pi-surface-pad">
-            <div class="pi-section-head">
-              <div>
-                <h2 class="pi-section-title">Revenue &amp; Demand Response Curve</h2>
-                <p class="pi-section-sub">
-                  {{ selectedProduct === 'all' ? 'Combined catalog outlook across candidate prices' : `Price sensitivity curve for ${selectedProductName}` }}
-                </p>
-              </div>
+      <div class="insights-main">
+        <!-- Interactive Price vs Revenue ECharts Curve -->
+        <section class="pi-surface-pad">
+          <div class="pi-section-head">
+            <div>
+              <h2 class="pi-section-title">Revenue &amp; Demand Response Curve</h2>
+              <p class="pi-section-sub">
+                {{ selectedProduct === 'all' ? 'Combined catalog outlook across candidate prices' : `Price sensitivity curve for ${selectedProductName}` }}
+              </p>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
               <n-select
                 v-if="predictions.product_results?.length"
                 v-model:value="selectedProduct"
                 :options="productOptions"
                 size="small"
-                style="width: 230px"
+                style="width: 240px"
               />
+              <n-button size="small" secondary @click="askYuktiAboutCurve">
+                <template #icon><Sparkles :size="13" /></template>
+                Explain Curve
+              </n-button>
             </div>
-            <YuktiChart :option="curveChartOption" height="300px" />
-          </section>
+          </div>
+          <YuktiChart :option="curveChartOption" height="320px" />
+        </section>
 
-          <!-- Per-Product Recommendations -->
-          <section class="pi-surface">
-            <div class="table-head">
-              <div>
-                <h2 class="pi-section-title">Recommended Prices by Product</h2>
-                <p class="pi-section-sub">Constrained safely within your configured minimum and maximum price limits</p>
-              </div>
+        <!-- Per-Product Recommendations -->
+        <section class="pi-surface">
+          <div class="table-head">
+            <div>
+              <h2 class="pi-section-title">Recommended Prices by Product</h2>
+              <p class="pi-section-sub">Constrained safely within your configured minimum and maximum price limits</p>
             </div>
-            <n-data-table
-              :columns="productColumns"
-              :data="predictions.product_results || []"
-              :bordered="false"
-              :striped="true"
-            />
-          </section>
+          </div>
+          <n-data-table
+            :columns="productColumns"
+            :data="predictions.product_results || []"
+            :bordered="false"
+            :striped="true"
+          />
+        </section>
 
-          <!-- Demand Outlook -->
-          <section class="pi-surface-pad">
-            <div class="pi-section-head">
-              <div>
-                <h2 class="pi-section-title">Sales Volume Outlook</h2>
-                <p class="pi-section-sub">Projected unit demand factoring in seasonality and upcoming events</p>
-              </div>
-              <div class="seg-group">
-                <button
-                  v-for="p in [
-                    { key: 'day1', label: 'Tomorrow' },
-                    { key: 'day7', label: '7 Days' },
-                    { key: 'day30', label: '30 Days' },
-                  ]"
-                  :key="p.key"
-                  class="seg-btn"
-                  :class="{ active: forecastPeriod === p.key }"
-                  @click="forecastPeriod = p.key"
-                >
-                  {{ p.label }}
-                </button>
-              </div>
+        <!-- Demand Outlook -->
+        <section class="pi-surface-pad">
+          <div class="pi-section-head">
+            <div>
+              <h2 class="pi-section-title">Sales Volume Outlook</h2>
+              <p class="pi-section-sub">Projected unit demand factoring in seasonality and upcoming events</p>
             </div>
-
-            <div class="outlook-grid">
-              <div
-                v-for="product in predictions.product_results"
-                :key="product.product"
-                class="outlook-cell"
+            <div class="seg-group">
+              <button
+                v-for="p in [
+                  { key: 'day1', label: 'Tomorrow' },
+                  { key: 'day7', label: '7 Days' },
+                  { key: 'day30', label: '30 Days' },
+                ]"
+                :key="p.key"
+                class="seg-btn"
+                :class="{ active: forecastPeriod === p.key }"
+                @click="forecastPeriod = p.key"
               >
-                <span class="outlook-name">{{ product.product_name || product.product }}</span>
-                <strong class="outlook-val pi-tabular">{{ product.forecast?.[forecastPeriod]?.toFixed(0) || '—' }} units</strong>
-                <span class="outlook-sub">{{ forecastLabel }}</span>
-              </div>
-              <div v-if="predictions.demand_forecast?.total" class="outlook-cell highlight">
-                <span class="outlook-name">Catalog Total</span>
-                <strong class="outlook-val pi-tabular">{{ predictions.demand_forecast.total?.[forecastPeriod]?.toFixed(0) || '—' }} units</strong>
-                <span class="outlook-sub">{{ forecastLabel }}</span>
-              </div>
-            </div>
-          </section>
-
-          <!-- Price Point Comparison -->
-          <section class="pi-surface">
-            <div class="table-head">
-              <div>
-                <h2 class="pi-section-title">Price Point Comparison</h2>
-                <p class="pi-section-sub">Sampled candidate prices showing unit volume and daily revenue trade-offs</p>
-              </div>
-            </div>
-            <n-data-table
-              :columns="curveColumns"
-              :data="samplePoints"
-              :bordered="false"
-              :striped="true"
-              size="small"
-            />
-          </section>
-        </div>
-
-        <!-- Right Sticky Column: Yukti AI Business Advisor -->
-        <aside class="advisor-dock pi-surface">
-          <div class="advisor-head">
-            <div class="advisor-title-row">
-              <span class="advisor-dot"></span>
-              <strong>Yukti AI Advisor</strong>
-            </div>
-            <p>Ask plain-English questions about demand, stock cover, or price changes.</p>
-          </div>
-
-          <div ref="chatContainer" class="advisor-messages">
-            <div v-if="chatHistory.length === 0" class="advisor-empty">
-              <p class="advisor-empty-title">Suggested prompts</p>
-              <div class="suggestion-list">
-                <button
-                  v-for="s in suggestions"
-                  :key="s"
-                  class="suggestion-pill"
-                  @click="sendSuggestion(s)"
-                >
-                  <Sparkles :size="12" class="pill-ico" />
-                  <span>{{ s }}</span>
-                </button>
-              </div>
-            </div>
-
-            <div v-for="(msg, i) in chatHistory" :key="i" class="chat-row" :class="msg.role">
-              <div class="chat-bubble">
-                <div class="chat-text">{{ msg.content }}</div>
-
-                <div v-if="msg.charts && msg.charts.length" class="chat-charts">
-                  <div v-for="(chart, ci) in msg.charts" :key="ci" class="chat-chart-box">
-                    <p class="chat-chart-title">{{ chart.title }}</p>
-                    <YuktiChart :option="buildInlineChartOption(chart)" height="165px" />
-                  </div>
-                </div>
-
-                <div v-if="msg.proposals && msg.proposals.length" class="chat-proposals">
-                  <div v-for="prop in msg.proposals" :key="prop.proposal_id" class="proposal-card">
-                    <span class="proposal-summary">{{ prop.summary }}</span>
-                    <n-button
-                      v-if="!prop.confirmed && authStore.canManage"
-                      size="tiny"
-                      type="primary"
-                      :loading="prop.confirming"
-                      @click="confirmProposal(prop)"
-                    >
-                      Approve
-                    </n-button>
-                    <n-tag v-else-if="prop.confirmed" type="success" size="tiny">Applied</n-tag>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div v-if="chatLoading" class="chat-row assistant">
-              <div class="chat-bubble typing">
-                <span></span><span></span><span></span>
-              </div>
+                {{ p.label }}
+              </button>
             </div>
           </div>
 
-          <div v-if="chatHistory.length > 0" class="quick-chips">
-            <button
-              v-for="s in suggestions.slice(0, 2)"
-              :key="s"
-              class="mini-chip"
-              @click="sendSuggestion(s)"
+          <div class="outlook-grid">
+            <div
+              v-for="product in predictions.product_results"
+              :key="product.product"
+              class="outlook-cell"
             >
-              {{ s }}
-            </button>
+              <span class="outlook-name">{{ product.product_name || product.product }}</span>
+              <strong class="outlook-val pi-tabular">{{ product.forecast?.[forecastPeriod]?.toFixed(0) || '—' }} units</strong>
+              <span class="outlook-sub">{{ forecastLabel }}</span>
+            </div>
+            <div v-if="predictions.demand_forecast?.total" class="outlook-cell highlight">
+              <span class="outlook-name">Catalog Total</span>
+              <strong class="outlook-val pi-tabular">{{ predictions.demand_forecast.total?.[forecastPeriod]?.toFixed(0) || '—' }} units</strong>
+              <span class="outlook-sub">{{ forecastLabel }}</span>
+            </div>
           </div>
+        </section>
 
-          <div class="advisor-input">
-            <n-input
-              v-model:value="chatMessage"
-              placeholder="Ask Yukti about prices or sales…"
-              :disabled="chatLoading"
-              @keyup.enter="sendMessage"
-            />
-            <n-button type="primary" :disabled="chatLoading || !chatMessage.trim()" @click="sendMessage">
-              <template #icon><Send :size="14" /></template>
-            </n-button>
+        <!-- Price Point Comparison -->
+        <section class="pi-surface">
+          <div class="table-head">
+            <div>
+              <h2 class="pi-section-title">Price Point Comparison</h2>
+              <p class="pi-section-sub">Sampled candidate prices showing unit volume and daily revenue trade-offs</p>
+            </div>
           </div>
-        </aside>
+          <n-data-table
+            :columns="curveColumns"
+            :data="samplePoints"
+            :bordered="false"
+            :striped="true"
+            size="small"
+          />
+        </section>
       </div>
     </template>
   </AppShell>
@@ -332,27 +258,26 @@ import { ref, onMounted, computed, nextTick, watch, h } from 'vue'
 import { useRoute } from 'vue-router'
 import { Motion } from 'motion-v'
 import { toast } from 'vue-sonner'
-import { Check, Send, Sliders, Sparkles } from 'lucide-vue-next'
+import { Check, Sliders, Sparkles } from 'lucide-vue-next'
 import {
   NButton,
   NDataTable,
-  NInput,
   NSelect,
   NSpin,
-  NTag,
 } from 'naive-ui'
 import { useAuthStore } from '@/stores/auth'
 import { usePredictionsStore } from '@/stores/predictions'
 import { useProductsStore } from '@/stores/products'
+import { useUiStore } from '@/stores/ui'
 import AppShell from '@/components/AppShell.vue'
 import KpiStrip from '@/components/KpiStrip.vue'
 import YuktiChart from '@/components/YuktiChart.vue'
-import api from '@/services/api'
 
 const route = useRoute()
 const authStore = useAuthStore()
 const predictionsStore = usePredictionsStore()
 const productsStore = useProductsStore()
+const uiStore = useUiStore()
 
 const uniqueId = route.params.uniqueId
 const loading = ref(true)
@@ -365,12 +290,6 @@ const forecastPeriod = ref('day1')
 const simSku = ref(null)
 const simIndex = ref(0)
 const applyingSim = ref(false)
-
-// Chat Advisor state
-const chatHistory = ref([])
-const chatMessage = ref('')
-const chatLoading = ref(false)
-const chatContainer = ref(null)
 
 const forecastLabel = computed(() => ({
   day1: 'Tomorrow',
@@ -410,6 +329,18 @@ const revDeltaPct = computed(() => {
   if (base <= 0) return 0
   return ((curr - base) / base) * 100
 })
+
+function askYuktiAboutCurve() {
+  if (simProduct.value) {
+    const label = simProduct.value.product_name || simProduct.value.product
+    const price = simPoint.value?.price ?? simProduct.value.optimal_price
+    uiStore.openAdvisor(
+      `Explain why $${simProduct.value.optimal_price} is recommended for ${label} (${simProduct.value.product}) and what happens if we price it at $${price}.`
+    )
+  } else {
+    uiStore.openAdvisor('Explain our current price recommendations and top revenue opportunities.')
+  }
+}
 
 function snapToOptimal() {
   if (!simProduct.value || !simCurve.value.length) return
@@ -583,31 +514,6 @@ const curveChartOption = computed(() => {
   }
 })
 
-function buildInlineChartOption(spec) {
-  const isBar = (spec.chart_type || 'bar') === 'bar'
-  return {
-    grid: { top: 14, right: 10, bottom: 20, left: 8, containLabel: true },
-    xAxis: {
-      type: 'category',
-      data: spec.labels || [],
-    },
-    yAxis: {
-      type: 'value',
-    },
-    series: (spec.datasets || []).map((ds, idx) => ({
-      name: ds.label || `Series ${idx + 1}`,
-      type: isBar ? 'bar' : 'line',
-      smooth: 0.3,
-      barMaxWidth: 24,
-      data: ds.data || [],
-      itemStyle: {
-        color: idx === 0 ? '#10b981' : '#6366f1',
-        borderRadius: isBar ? [4, 4, 0, 0] : 0,
-      },
-    })),
-  }
-}
-
 const samplePoints = computed(() => {
   const curve = activeCurve.value
   if (!curve.length) return []
@@ -672,6 +578,15 @@ const productColumns = computed(() => {
         },
         { default: () => 'Simulate' }
       ),
+      h(
+        NButton,
+        {
+          size: 'tiny',
+          quaternary: true,
+          onClick: () => uiStore.openAdvisor(`Explain why $${r.optimal_price} is recommended for ${r.product_name || r.product} (${r.product}).`),
+        },
+        { default: () => 'Ask Yukti' }
+      ),
       ...(authStore.canManage
         ? [
             h(
@@ -708,38 +623,6 @@ const curveColumns = computed(() => {
   return cols
 })
 
-const suggestions = computed(() => (
-  authStore.isEmployee
-    ? [
-        'Which products need restocking soon?',
-        'What is our total revenue and top products?',
-        'Were there any unusual sales spikes?',
-        'How accurate have recent forecasts been?',
-      ]
-    : [
-        'Why is this price recommended?',
-        'Which products need restocking soon?',
-        'What is my total revenue and top products?',
-        'How accurate have recent forecasts been?',
-      ]
-))
-
-async function confirmProposal(prop) {
-  prop.confirming = true
-  try {
-    const res = await api.post('/predictions/chat/confirm-action', {
-      action_type: prop.action_type,
-      params: prop.params,
-    })
-    prop.confirmed = true
-    toast.success(res.data.message || 'Action applied.')
-  } catch (err) {
-    toast.error(err.response?.data?.detail || 'Failed to apply proposed action')
-  } finally {
-    prop.confirming = false
-  }
-}
-
 async function applyPrice(productId, price) {
   try {
     await productsStore.applyRecommendedPrice(productId, price)
@@ -763,42 +646,11 @@ onMounted(async () => {
     loading.value = false
   }
 })
-
-async function sendMessage() {
-  if (!chatMessage.value.trim() || chatLoading.value) return
-  const msg = chatMessage.value.trim()
-  chatHistory.value.push({ role: 'user', content: msg })
-  chatMessage.value = ''
-  chatLoading.value = true
-  try {
-    const res = await api.post(`/predictions/chat/${uniqueId}`, {
-      message: msg,
-      history: chatHistory.value.slice(0, -1).map((m) => ({ role: m.role, content: m.content })),
-    })
-    chatHistory.value.push({
-      role: 'assistant',
-      content: res.data.response,
-      proposals: (res.data.proposals || []).map((p) => ({ ...p, confirmed: false, confirming: false })),
-      charts: res.data.charts || [],
-    })
-  } catch {
-    chatHistory.value.push({ role: 'assistant', content: 'Sorry, I could not process that request. Please try again.' })
-  } finally {
-    chatLoading.value = false
-    await nextTick()
-    if (chatContainer.value) chatContainer.value.scrollTop = chatContainer.value.scrollHeight
-  }
-}
-
-function sendSuggestion(s) {
-  chatMessage.value = s
-  sendMessage()
-}
 </script>
 
 <style scoped>
 .goal-pill {
-  height: 32px;
+  height: 36px;
   padding: 0 12px;
   border-radius: 999px;
   background: var(--brand-soft);
@@ -1009,7 +861,6 @@ function sendSuggestion(s) {
   color: var(--ink-3);
 }
 
-/* Segmented Controls */
 .seg-group {
   display: inline-flex;
   padding: 3px;
@@ -1037,14 +888,6 @@ function sendSuggestion(s) {
   box-shadow: var(--shadow-xs);
 }
 
-/* Main Stage */
-.insights-stage {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 370px;
-  gap: 20px;
-  align-items: start;
-}
-
 .insights-main {
   display: flex;
   flex-direction: column;
@@ -1059,7 +902,7 @@ function sendSuggestion(s) {
 
 .outlook-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
   gap: 10px;
 }
 
@@ -1100,247 +943,13 @@ function sendSuggestion(s) {
   color: var(--ink-3);
 }
 
-/* Sticky AI Advisor Dock */
-.advisor-dock {
-  position: sticky;
-  top: 76px;
-  display: flex;
-  flex-direction: column;
-  height: calc(100vh - 104px);
-  max-height: 740px;
-  overflow: hidden;
-}
-
-.advisor-head {
-  padding: 16px 18px 14px;
-  border-bottom: 1px solid var(--hairline);
-}
-
-.advisor-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  margin-bottom: 3px;
-}
-
-.advisor-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--brand);
-  box-shadow: 0 0 10px var(--brand);
-}
-
-.advisor-head p {
-  font-size: 12px;
-  color: var(--ink-3);
-}
-
-.advisor-messages {
-  flex: 1;
-  overflow-y: auto;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  background: var(--bg-subtle);
-}
-
-.advisor-empty {
-  padding: 10px 4px;
-}
-
-.advisor-empty-title {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--ink-3);
-  margin-bottom: 10px;
-}
-
-.suggestion-list {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.suggestion-pill {
-  border: 1px solid var(--hairline);
-  background: var(--surface);
-  color: var(--ink-2);
-  padding: 9px 12px;
-  border-radius: 9px;
-  font-size: 12.5px;
-  text-align: left;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  transition: border-color 0.14s, color 0.14s;
-}
-
-.suggestion-pill:hover {
-  border-color: var(--brand-border);
-  color: var(--brand);
-}
-
-.pill-ico {
-  color: var(--brand);
-  flex-shrink: 0;
-}
-
-.chat-row {
-  display: flex;
-}
-
-.chat-row.user {
-  justify-content: flex-end;
-}
-
-.chat-bubble {
-  max-width: 90%;
-  padding: 10px 13px;
-  border-radius: 12px;
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-
-.chat-row.user .chat-bubble {
-  background: var(--brand-solid);
-  color: #ffffff;
-  border-bottom-right-radius: 3px;
-}
-
-.chat-row.assistant .chat-bubble {
-  background: var(--surface);
-  border: 1px solid var(--hairline);
-  color: var(--ink);
-  border-bottom-left-radius: 3px;
-}
-
-.chat-text {
-  white-space: pre-wrap;
-}
-
-.chat-charts {
-  margin-top: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.chat-chart-box {
-  background: var(--bg-subtle);
-  border: 1px solid var(--hairline);
-  border-radius: 8px;
-  padding: 10px;
-}
-
-.chat-chart-title {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ink-2);
-  margin-bottom: 6px;
-}
-
-.chat-proposals {
-  margin-top: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.proposal-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--brand-soft);
-  border: 1px solid var(--brand-border);
-}
-
-.proposal-summary {
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--ink);
-}
-
-.typing {
-  display: inline-flex;
-  gap: 4px;
-  padding: 12px 14px;
-}
-
-.typing span {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--ink-3);
-  animation: pulseDot 1.2s infinite ease-in-out;
-}
-
-.typing span:nth-child(2) {
-  animation-delay: 0.2s;
-}
-
-.typing span:nth-child(3) {
-  animation-delay: 0.4s;
-}
-
-@keyframes pulseDot {
-  0%, 80%, 100% { opacity: 0.3; transform: scale(0.85); }
-  40% { opacity: 1; transform: scale(1.1); }
-}
-
-.quick-chips {
-  padding: 8px 12px;
-  border-top: 1px solid var(--hairline);
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-}
-
-.mini-chip {
-  border: 1px solid var(--hairline);
-  background: var(--bg-subtle);
-  color: var(--ink-3);
-  padding: 4px 9px;
-  border-radius: 999px;
-  font-size: 11px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.mini-chip:hover {
-  border-color: var(--brand-border);
-  color: var(--brand);
-}
-
-.advisor-input {
-  padding: 12px;
-  border-top: 1px solid var(--hairline);
-  display: flex;
-  gap: 8px;
-}
-
-@media (max-width: 1100px) {
-  .insights-stage {
-    grid-template-columns: 1fr;
-  }
+@media (max-width: 900px) {
   .sim-slider-band {
     grid-template-columns: 1fr;
   }
   .sim-metrics,
   .sim-metrics.three-cols {
     grid-template-columns: repeat(2, 1fr);
-  }
-  .advisor-dock {
-    position: static;
-    height: 520px;
   }
 }
 </style>

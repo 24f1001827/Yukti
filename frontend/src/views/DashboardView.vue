@@ -2,9 +2,13 @@
   <AppShell
     section="Overview"
     :title="`Good ${timeOfDay}, ${firstName}`"
-    subtitle="Live revenue telemetry, stockout watch, and pricing intelligence across your catalog."
+    subtitle="Live revenue telemetry, root-cause diagnostics, stockout watch, and pricing intelligence across your catalog."
   >
     <template #actions>
+      <n-button secondary @click="router.push('/decision-lab')">
+        <template #icon><Compass :size="15" /></template>
+        Decision Lab
+      </n-button>
       <n-button
         v-if="latestCompletedJob"
         secondary
@@ -47,6 +51,90 @@
     <!-- Animated KPI Strip -->
     <KpiStrip :items="kpiItems" />
 
+    <!-- PROACTIVE ROOT-CAUSE INTELLIGENCE FEED -->
+    <Motion
+      v-if="intelFeed?.items?.length"
+      :initial="{ opacity: 0, y: 10 }"
+      :animate="{ opacity: 1, y: 0 }"
+      :transition="{ duration: 0.26, delay: 0.04 }"
+    >
+      <section class="feed-section pi-surface-pad">
+        <div class="pi-section-head" style="margin-bottom: 14px">
+          <div>
+            <div class="section-eyebrow">CONTINUOUS DIAGNOSTIC INTELLIGENCE</div>
+            <h2 class="pi-section-title">Intelligence Feed — What Moved &amp; Why</h2>
+            <p class="pi-section-sub">
+              Automated root-cause breakdowns across sales shifts, stock runway, unusual days, and repeat buyer cycles
+            </p>
+          </div>
+          <span v-if="intelFeed.data_range" class="provenance-chip pi-mono">
+            Evidence: {{ intelFeed.total_orders }} orders ({{ intelFeed.data_range.start }} → {{ intelFeed.data_range.end }})
+          </span>
+        </div>
+
+        <div class="feed-grid">
+          <article
+            v-for="card in intelFeed.items"
+            :key="card.id"
+            class="feed-card"
+            :class="`sev-${card.severity}`"
+          >
+            <div class="feed-card-top">
+              <span class="feed-cat-pill" :class="`sev-${card.severity}`">{{ card.category_label }}</span>
+              <span v-if="card.metric_badge" class="feed-metric pi-mono">{{ card.metric_badge }}</span>
+            </div>
+
+            <h3 class="feed-headline">{{ card.headline }}</h3>
+            <p class="feed-summary">{{ card.summary }}</p>
+
+            <!-- Contributing Factors / Decomposition Bars -->
+            <div v-if="card.drivers?.length" class="driver-bars">
+              <div v-for="(drv, di) in card.drivers" :key="di" class="driver-row">
+                <div class="driver-meta">
+                  <span>{{ drv.label }}</span>
+                  <strong class="pi-mono" :class="drv.direction === 'up' ? 'pos-txt' : drv.direction === 'down' ? 'neg-txt' : ''">
+                    <template v-if="drv.unit">{{ drv.impact }} {{ drv.unit }}</template>
+                    <template v-else>{{ drv.impact >= 0 ? '+' : '-' }}${{ Math.abs(drv.impact).toLocaleString('en-US', { maximumFractionDigits: 0 }) }} ({{ drv.share_pct }}%)</template>
+                  </strong>
+                </div>
+                <div class="driver-track">
+                  <div
+                    class="driver-fill"
+                    :class="drv.direction"
+                    :style="{ width: `${Math.max(6, Math.min(100, drv.share_pct || 0))}%` }"
+                  ></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="feed-foot">
+              <span class="feed-evidence pi-mono">{{ card.evidence }}</span>
+              <div class="feed-actions">
+                <n-button
+                  v-if="card.ask_prompt"
+                  size="tiny"
+                  quaternary
+                  @click="uiStore.openAdvisor(card.ask_prompt)"
+                >
+                  <template #icon><Sparkles :size="12" /></template>
+                  Ask Yukti
+                </n-button>
+                <n-button
+                  v-if="card.primary_action"
+                  size="tiny"
+                  type="primary"
+                  secondary
+                  @click="router.push(card.primary_action.route)"
+                >
+                  {{ card.primary_action.label }}
+                </n-button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+    </Motion>
+
     <!-- Main 2-Column Stage -->
     <div class="dash-stage">
       <!-- Left: Interactive ECharts Revenue Pulse -->
@@ -78,9 +166,9 @@
           <div v-if="!trendRows.length" class="empty-chart">
             <div class="empty-icon"><TrendingUp :size="22" /></div>
             <p class="empty-title">No sales recorded yet</p>
-            <p class="empty-sub">Import a CSV or log your first order to unlock interactive revenue curves and price recommendations.</p>
+            <p class="empty-sub">Import an Excel or CSV export or log your first order to unlock root-cause intelligence and price curves.</p>
             <n-button size="small" type="primary" style="margin-top: 14px" @click="router.push('/orders')">
-              Import Sales Data
+              Smart Import Spreadsheet
             </n-button>
           </div>
           <YuktiChart v-else :option="trendChartOption" height="295px" />
@@ -122,6 +210,15 @@
               </button>
             </div>
             <div class="nav-cards">
+              <button class="nav-row" @click="router.push('/decision-lab')">
+                <div class="nav-row-icon"><Compass :size="16" /></div>
+                <div class="nav-row-body">
+                  <strong>Decision Lab &amp; Retention</strong>
+                  <span>What-if price/cost/promo simulator &amp; overdue repeat buyers</span>
+                </div>
+                <ArrowRight :size="14" class="nav-row-arrow" />
+              </button>
+
               <button class="nav-row" @click="router.push('/products')">
                 <div class="nav-row-icon"><Package :size="16" /></div>
                 <div class="nav-row-body">
@@ -227,6 +324,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Command,
+  Compass,
   FileText,
   FlaskConical,
   Layers,
@@ -256,6 +354,7 @@ const trainingJobs = ref([])
 const evaluations = ref([])
 const inventoryItems = ref([])
 const retrainSuggestion = ref(null)
+const intelFeed = ref(null)
 const trendRows = ref([])
 const granularity = ref('daily')
 const isTraining = ref(false)
@@ -415,6 +514,15 @@ async function loadTrend() {
   }
 }
 
+async function loadIntelligenceFeed() {
+  try {
+    const res = await api.get('/intelligence/feed')
+    intelFeed.value = res.data
+  } catch {
+    intelFeed.value = null
+  }
+}
+
 onMounted(async () => {
   await authStore.fetchUser()
   const [sumRes, jobsRes, evalRes, invRes] = await Promise.allSettled([
@@ -423,6 +531,7 @@ onMounted(async () => {
     trainingStore.fetchEvaluations(),
     productsStore.fetchInventorySummary(),
     loadTrend(),
+    loadIntelligenceFeed(),
   ])
   if (sumRes.status === 'fulfilled') summary.value = sumRes.value
   if (jobsRes.status === 'fulfilled') trainingJobs.value = jobsRes.value
@@ -454,6 +563,174 @@ async function startTraining() {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+/* Proactive Intelligence Feed */
+.feed-section {
+  margin-bottom: 20px;
+  border-color: var(--brand-border);
+  background:
+    radial-gradient(ellipse 520px 180px at 6% 0%, var(--brand-soft), transparent 75%),
+    var(--surface);
+}
+
+.provenance-chip {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-subtle);
+  border: 1px solid var(--hairline);
+  color: var(--ink-3);
+}
+
+.feed-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 14px;
+}
+
+.feed-card {
+  padding: 15px 16px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  position: relative;
+  overflow: hidden;
+}
+
+.feed-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--brand);
+}
+
+.feed-card.sev-critical::before {
+  background: var(--danger);
+}
+
+.feed-card.sev-warning::before {
+  background: var(--warn);
+}
+
+.feed-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.feed-cat-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  color: var(--brand);
+}
+
+.feed-cat-pill.sev-critical {
+  background: rgba(244, 63, 94, 0.12);
+  border-color: rgba(244, 63, 94, 0.35);
+  color: var(--danger);
+}
+
+.feed-cat-pill.sev-warning {
+  background: var(--warn-soft);
+  border-color: var(--warn-border);
+  color: var(--warn);
+}
+
+.feed-metric {
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--ink);
+}
+
+.feed-headline {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.feed-summary {
+  font-size: 12.3px;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+
+.driver-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 11px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+}
+
+.driver-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: var(--ink-2);
+  margin-bottom: 3px;
+}
+
+.driver-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.driver-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand);
+}
+
+.driver-fill.down {
+  background: var(--warn);
+}
+
+.pos-txt { color: var(--brand); }
+.neg-txt { color: var(--warn); }
+
+.feed-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.feed-evidence {
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+
+.feed-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .dash-stage {

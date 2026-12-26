@@ -422,6 +422,137 @@ class APIIntegrationTests(unittest.TestCase):
         self.assertIn("yukti_http_requests_total", prom_res.text)
         self.assertIn("yukti_ai_chat_queries_total", prom_res.text)
 
+        # 18. Messy-File Smart Importer (.xlsx with title banners, Tally carry-forward, '10 Nos' qty, '₹ 1,200/-' line totals, Grand Total row, bad row quarantine & saved profile)
+        import io
+        import json as _json
+        import openpyxl
+
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Sales Register"
+        ws.append(["SHARMA TRADERS PVT LTD - TALLY EXPORT"])
+        ws.append(["Period: 1-Feb-2025 to 28-Feb-2025"])
+        ws.append(["Voucher No", "Bill Date", "Party Name", "Particulars", "Billed Qty", "Net Amount"])
+        ws.append(["INV-901", "02/02/2025", "Kiran Stores", "Espresso Beans", "5 Nos", "₹ 150.00/-"])
+        # Blank invoice/date/party carried forward + brand-new product auto-created!
+        ws.append([None, None, None, "Masala Chai Tin", "4 Pcs", "₹ 120.00"])
+        # Repeat order from Kiran Stores 2 days later to establish 2-day reorder cycle (so by Feb 24 they are 20d inactive -> overdue at-risk!)
+        ws.append(["INV-902", "04/02/2025", "Kiran Stores", "Masala Chai Tin", "2 Nos", "Rs. 60/-"])
+        # Bad row to verify safe quarantine without failing file
+        ws.append(["INV-903", "21/02/2025", "Broken Row Buyer", "Masala Chai Tin", "0 Nos", "₹ 50"])
+        # Summary footer row that must be automatically stripped
+        ws.append(["Grand Total", None, None, None, "11 Nos", "₹ 330.00"])
+
+        xlsx_buf = io.BytesIO()
+        wb.save(xlsx_buf)
+        xlsx_bytes = xlsx_buf.getvalue()
+
+        prev_res = self.client.post(
+            "/orders/smart-import/preview",
+            files={"file": ("tally_feb_sales.xlsx", xlsx_bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+        )
+        self.assertEqual(prev_res.status_code, 200)
+        prev_body = prev_res.json()
+        self.assertEqual(prev_body["header_row_number"], 3)
+        self.assertEqual(prev_body["skipped_banner_rows"], 2)
+        self.assertEqual(prev_body["skipped_summary_rows"], 1)
+        self.assertEqual(prev_body["proposed_mapping"]["price_mode"], "line_total")
+        self.assertEqual(prev_body["summary"]["valid_line_items"], 3)
+        self.assertEqual(prev_body["summary"]["quarantined_rows"], 1)
+        self.assertEqual(prev_body["summary"]["estimated_orders"], 2)
+        self.assertAlmostEqual(prev_body["summary"]["estimated_revenue"], 330.0, places=2)
+        self.assertEqual(prev_body["summary"]["new_products_count"], 1)
+
+        commit_res = self.client.post(
+            "/orders/smart-import/commit",
+            files={"file": ("tally_feb_sales.xlsx", xlsx_bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+            data={
+                "mapping_json": _json.dumps(prev_body["proposed_mapping"]),
+                "auto_create_products": "true",
+                "save_profile": "true",
+            },
+        )
+        self.assertEqual(commit_res.status_code, 200)
+        commit_body = commit_res.json()
+        self.assertEqual(commit_body["orders_created"], 2)
+        self.assertEqual(commit_body["products_created"], 1)
+        self.assertAlmostEqual(commit_body["imported_revenue"], 330.0, places=2)
+        self.assertTrue(commit_body["profile_saved"])
+
+        # Re-previewing same format now immediately matches saved workspace profile!
+        prev_again = self.client.post(
+            "/orders/smart-import/preview",
+            files={"file": ("tally_march_sales.xlsx", xlsx_bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+        )
+        self.assertEqual(prev_again.status_code, 200)
+        self.assertTrue(prev_again.json()["matched_saved_profile"])
+
+        # 19. Proactive Intelligence Feed, Decision Lab Scenario Simulator, Customer Retention & Employee RBAC
+        feed_res = self.client.get("/intelligence/feed")
+        self.assertEqual(feed_res.status_code, 200)
+        feed_body = feed_res.json()
+        self.assertGreaterEqual(len(feed_body["items"]), 1)
+        self.assertTrue(any(c["category"] == "root_cause" for c in feed_body["items"]))
+
+        cust_res = self.client.get("/intelligence/customers")
+        self.assertEqual(cust_res.status_code, 200)
+        cust_body = cust_res.json()
+        self.assertGreaterEqual(cust_body["repeat_customers_count"], 1)
+        self.assertGreaterEqual(cust_body["at_risk_count"], 1)
+        self.assertTrue(any(c["customer_name"] == "Kiran Stores" for c in cust_body["at_risk_customers"]))
+        self.assertTrue(any(c["customer_name"] == "Kiran Stores" for c in cust_body["top_customers"]))
+
+        scen_res = self.client.post(
+            "/intelligence/simulate-scenario",
+            json={"price_change_pct": 8.0, "cost_change_pct": 10.0, "promo_demand_lift_pct": 15.0, "horizon_days": 30},
+        )
+        self.assertEqual(scen_res.status_code, 200)
+        scen_body = scen_res.json()
+        self.assertGreater(scen_body["scenario"]["revenue"], 0)
+        self.assertIn("profit", scen_body["scenario"])
+
+        # Verify Staff / Employee RBAC strips profit/cost/margin from Decision Lab & Retention endpoints
+        staff_create = self.client.post(
+            "/team/employees",
+            json={"name": "Lab Staff", "email": "labstaff@test.local", "password": "StaffPassword123!"},
+        )
+        self.assertEqual(staff_create.status_code, 201)
+        staff_id = staff_create.json()["id"]
+        staff_client = TestClient(app)
+        self.assertEqual(
+            staff_client.post("/auth/login", json={"email": "labstaff@test.local", "password": "StaffPassword123!"}).status_code,
+            200,
+        )
+        staff_scen = staff_client.post(
+            "/intelligence/simulate-scenario",
+            json={"price_change_pct": 5.0, "cost_change_pct": 20.0, "promo_demand_lift_pct": 0.0, "horizon_days": 30},
+        )
+        self.assertEqual(staff_scen.status_code, 200)
+        self.assertNotIn("profit", staff_scen.json()["scenario"])
+        self.assertNotIn("margin_pct", staff_scen.json()["scenario"])
+        self.assertIsNone(staff_scen.json()["inputs"]["cost_change_pct"])
+
+        staff_cust = staff_client.get("/intelligence/customers")
+        self.assertEqual(staff_cust.status_code, 200)
+        for tc in staff_cust.json()["top_customers"]:
+            self.assertNotIn("total_profit", tc)
+
+        self.client.delete(f"/team/employees/{staff_id}")
+
+        # 20. Real-Time SSE Streaming AI Assistant (/intelligence/chat/stream)
+        with self.client.stream(
+            "POST",
+            "/intelligence/chat/stream",
+            json={"message": "What is my total revenue and top products?", "history": []},
+        ) as stream_res:
+            self.assertEqual(stream_res.status_code, 200)
+            self.assertIn("text/event-stream", stream_res.headers.get("content-type", ""))
+            raw_sse = "".join(stream_res.iter_text())
+            self.assertIn("event: status", raw_sse)
+            self.assertIn("event: token", raw_sse)
+            self.assertIn("event: done", raw_sse)
+            self.assertIn("revenue", raw_sse.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

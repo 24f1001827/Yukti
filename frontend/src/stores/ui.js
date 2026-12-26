@@ -6,6 +6,7 @@ export const useUiStore = defineStore('ui', () => {
   const theme = ref(saved === 'light' ? 'light' : 'dark')
   const commandOpen = ref(false)
   const advisorOpen = ref(false)
+  const advisorPendingPrompt = ref(null)
   const sidebarCollapsed = ref(false)
 
   const isDark = computed(() => theme.value === 'dark')
@@ -24,6 +25,17 @@ export const useUiStore = defineStore('ui', () => {
     theme.value = val === 'light' ? 'light' : 'dark'
   }
 
+  function openAdvisor(prompt = '', autoSend = true) {
+    advisorOpen.value = true
+    if (prompt && prompt.trim()) {
+      advisorPendingPrompt.value = { text: prompt.trim(), autoSend, ts: Date.now() }
+    }
+  }
+
+  function clearPendingPrompt() {
+    advisorPendingPrompt.value = null
+  }
+
   watch(
     theme,
     (val) => {
@@ -38,8 +50,11 @@ export const useUiStore = defineStore('ui', () => {
     isDark,
     commandOpen,
     advisorOpen,
+    advisorPendingPrompt,
     sidebarCollapsed,
     toggleTheme,
     setTheme,
+    openAdvisor,
+    clearPendingPrompt,
   }
 })

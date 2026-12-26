@@ -3,9 +3,10 @@ import csv
 from datetime import datetime
 from io import BytesIO, StringIO
 from typing import List, Literal, Optional
+import json
 import uuid
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 import pandas as pd
 from pydantic import BaseModel, Field
@@ -531,6 +532,102 @@ async def import_orders(
 
     evaluate_inventory_notifications(ws_id, db)
     return {"orders_created": orders_created, "errors": errors or None}
+
+
+@router.post("/smart-import/preview")
+async def smart_import_preview_endpoint(
+    file: UploadFile = File(...),
+    mapping_json: Optional[str] = Form(default=None),
+    sheet_name: Optional[str] = Form(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if not file.filename or not file.filename.lower().endswith((".csv", ".tsv", ".txt", ".xlsx", ".xls")):
+        raise HTTPException(status_code=400, detail="Upload a .csv, .tsv, or .xlsx/.xls spreadsheet")
+
+    contents = await file.read()
+    if not contents:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+
+    mapping_override = None
+    if mapping_json:
+        try:
+            parsed = json.loads(mapping_json)
+            if isinstance(parsed, dict):
+                mapping_override = parsed
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid mapping_json payload")
+
+    from services.smart_import import preview_smart_import
+
+    ws_id = get_workspace_id(current_user)
+    hide = is_employee(current_user)
+    try:
+        return preview_smart_import(
+            db=db,
+            ws_id=ws_id,
+            filename=file.filename,
+            contents=contents,
+            mapping_override=mapping_override,
+            sheet_name=sheet_name or None,
+            hide_financials=hide,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.error(f"Smart import preview failed: {exc}")
+        raise HTTPException(status_code=400, detail=f"Could not inspect spreadsheet: {exc}")
+
+
+@router.post("/smart-import/commit")
+async def smart_import_commit_endpoint(
+    file: UploadFile = File(...),
+    mapping_json: str = Form(...),
+    sheet_name: Optional[str] = Form(default=None),
+    auto_create_products: bool = Form(default=True),
+    save_profile: bool = Form(default=True),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if not file.filename or not file.filename.lower().endswith((".csv", ".tsv", ".txt", ".xlsx", ".xls")):
+        raise HTTPException(status_code=400, detail="Upload a .csv, .tsv, or .xlsx/.xls spreadsheet")
+
+    contents = await file.read()
+    if not contents:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+
+    try:
+        mapping = json.loads(mapping_json)
+        if not isinstance(mapping, dict):
+            raise ValueError("Mapping must be a JSON object")
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid mapping_json payload")
+
+    # Employees cannot auto-create catalog products if restricted? Wait: Staff can log orders, and auto-creating products without cost exposure is helpful, or hide unit_cost if employee
+    if is_employee(current_user):
+        mapping = dict(mapping)
+        mapping["unit_cost"] = None
+
+    from services.smart_import import commit_smart_import
+
+    ws_id = get_workspace_id(current_user)
+    try:
+        result = commit_smart_import(
+            db=db,
+            ws_id=ws_id,
+            filename=file.filename,
+            contents=contents,
+            mapping=mapping,
+            sheet_name=sheet_name or None,
+            auto_create_products=auto_create_products,
+            save_profile=save_profile,
+        )
+        return result
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.error(f"Smart import commit failed: {exc}")
+        raise HTTPException(status_code=400, detail=f"Import failed: {exc}")
 
 
 class CalendarEntry(BaseModel):
