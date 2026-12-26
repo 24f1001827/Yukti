@@ -727,7 +727,19 @@ Communication & Tool Guidelines:
             )
             return ans
 
-        from core.llm import get_llm
+        from core.llm import get_active_model_name, get_llm, invalidate_llm_cache
+
+        def _is_recoverable_model_err(exc: Exception) -> bool:
+            msg = str(exc).lower()
+            return any(
+                token in msg
+                for token in (
+                    "model_not_found",
+                    "decommissioned",
+                    "does not exist or you do not have access",
+                    "not supported",
+                )
+            )
 
         tool_calls_executed = 0
         run_cfg = {
@@ -740,57 +752,64 @@ Communication & Tool Guidelines:
             },
         }
 
-        try:
-            llm = get_llm()
-            llm_with_tools = llm.bind_tools(tools)
-            messages = _build_messages(message, history)
-            tool_map = {t.name: t for t in tools}
-            response = llm_with_tools.invoke(messages, config=run_cfg)
-
-            for _ in range(4):
-                tool_calls = getattr(response, "tool_calls", None)
-                if not tool_calls:
-                    break
-                messages.append(response)
-                for tool_call in tool_calls:
-                    tool_calls_executed += 1
-                    tool_name = tool_call["name"]
-                    tool_args = tool_call.get("args", {})
-                    target_tool = tool_map.get(tool_name)
-                    tool_result = target_tool.invoke(tool_args) if target_tool else f"Unknown tool: {tool_name}"
-                    logger.info(
-                        f"Chat tool call | user={user_id} | tool={tool_name} | args={json.dumps(tool_args)} | result_preview={str(tool_result)[:240]}"
-                    )
-                    messages.append(ToolMessage(content=str(tool_result), tool_call_id=tool_call["id"]))
+        for attempt in range(3):
+            try:
+                llm = get_llm()
+                llm_with_tools = llm.bind_tools(tools)
+                messages = _build_messages(message, history)
+                tool_map = {t.name: t for t in tools}
                 response = llm_with_tools.invoke(messages, config=run_cfg)
 
-            if getattr(response, "tool_calls", None):
-                messages.append(
-                    SystemMessage(content="Tool call limit reached. Provide your best final answer using only the tool results already gathered.")
-                )
-                response = llm.invoke(messages, config=run_cfg)
+                for _ in range(4):
+                    tool_calls = getattr(response, "tool_calls", None)
+                    if not tool_calls:
+                        break
+                    messages.append(response)
+                    for tool_call in tool_calls:
+                        tool_calls_executed += 1
+                        tool_name = tool_call["name"]
+                        tool_args = tool_call.get("args", {})
+                        target_tool = tool_map.get(tool_name)
+                        tool_result = target_tool.invoke(tool_args) if target_tool else f"Unknown tool: {tool_name}"
+                        logger.info(
+                            f"Chat tool call | user={user_id} | tool={tool_name} | args={json.dumps(tool_args)} | result_preview={str(tool_result)[:240]}"
+                        )
+                        messages.append(ToolMessage(content=str(tool_result), tool_call_id=tool_call["id"]))
+                    response = llm_with_tools.invoke(messages, config=run_cfg)
 
-            result = {
-                "response": _extract_chunk_text(response.content) or str(response.content or ""),
-                "proposals": list(collected_proposals),
-                "charts": list(collected_charts),
-            }
-            telemetry.record_ai_chat(
-                used_llm=True,
-                duration_ms=(time.perf_counter() - t0) * 1000.0,
-                tool_calls=tool_calls_executed,
-                proposals=len(collected_proposals),
-            )
-            return result
-        except Exception:
-            telemetry.record_ai_chat(
-                used_llm=True,
-                duration_ms=(time.perf_counter() - t0) * 1000.0,
-                tool_calls=tool_calls_executed,
-                proposals=len(collected_proposals),
-                errored=True,
-            )
-            raise
+                if getattr(response, "tool_calls", None):
+                    messages.append(
+                        SystemMessage(content="Tool call limit reached. Provide your best final answer using only the tool results already gathered.")
+                    )
+                    response = llm.invoke(messages, config=run_cfg)
+
+                result = {
+                    "response": _extract_chunk_text(response.content) or str(response.content or ""),
+                    "proposals": list(collected_proposals),
+                    "charts": list(collected_charts),
+                }
+                telemetry.record_ai_chat(
+                    used_llm=True,
+                    duration_ms=(time.perf_counter() - t0) * 1000.0,
+                    tool_calls=tool_calls_executed,
+                    proposals=len(collected_proposals),
+                )
+                return result
+            except Exception as exc:
+                if attempt < 2 and _is_recoverable_model_err(exc):
+                    invalidate_llm_cache(get_active_model_name())
+                    collected_proposals.clear()
+                    collected_charts.clear()
+                    continue
+                logger.error(f"Chat LLM error, falling back to live SQL summary: {exc}")
+                telemetry.record_ai_chat(
+                    used_llm=True,
+                    duration_ms=(time.perf_counter() - t0) * 1000.0,
+                    tool_calls=tool_calls_executed,
+                    proposals=len(collected_proposals),
+                    errored=True,
+                )
+                return _fallback_answer(message)
 
     def stream_chat(message: str, history: list) -> Iterator[dict[str, Any]]:
         """Stream live tool status steps, token chunks, and inline proposals/charts over SSE."""
@@ -820,7 +839,19 @@ Communication & Tool Guidelines:
             yield {"event": "done", "data": {}}
             return
 
-        from core.llm import get_llm
+        from core.llm import get_active_model_name, get_llm, invalidate_llm_cache
+
+        def _is_recoverable_model_err(exc: Exception) -> bool:
+            msg = str(exc).lower()
+            return any(
+                token in msg
+                for token in (
+                    "model_not_found",
+                    "decommissioned",
+                    "does not exist or you do not have access",
+                    "not supported",
+                )
+            )
 
         tool_calls_executed = 0
         run_cfg = {
@@ -833,98 +864,111 @@ Communication & Tool Guidelines:
             },
         }
 
-        try:
-            llm = get_llm()
-            llm_with_tools = llm.bind_tools(tools)
-            messages = _build_messages(message, history)
-            tool_map = {t.name: t for t in tools}
+        emitted_tokens = False
+        for attempt in range(3):
+            try:
+                llm = get_llm()
+                llm_with_tools = llm.bind_tools(tools)
+                messages = _build_messages(message, history)
+                tool_map = {t.name: t for t in tools}
 
-            emitted_tokens = False
-            final_message = None
+                final_message = None
 
-            for _ in range(4):
-                accumulated = None
-                turn_emitted = False
-                for chunk in llm_with_tools.stream(messages, config=run_cfg):
-                    accumulated = chunk if accumulated is None else accumulated + chunk
-                    has_tool_chunks = bool(
-                        getattr(chunk, "tool_call_chunks", None)
-                        or getattr(accumulated, "tool_calls", None)
-                    )
-                    txt = _extract_chunk_text(chunk.content)
-                    if txt and not has_tool_chunks:
-                        turn_emitted = True
-                        emitted_tokens = True
-                        yield {"event": "token", "data": {"text": txt}}
-
-                final_message = accumulated
-                tool_calls = getattr(final_message, "tool_calls", None) if final_message is not None else None
-                if not tool_calls:
-                    if final_message is not None and not turn_emitted:
-                        full_txt = _extract_chunk_text(final_message.content)
-                        for tok in _chunk_text_tokens(full_txt):
+                for _ in range(4):
+                    accumulated = None
+                    turn_emitted = False
+                    for chunk in llm_with_tools.stream(messages, config=run_cfg):
+                        accumulated = chunk if accumulated is None else accumulated + chunk
+                        has_tool_chunks = bool(
+                            getattr(chunk, "tool_call_chunks", None)
+                            or getattr(accumulated, "tool_calls", None)
+                        )
+                        txt = _extract_chunk_text(chunk.content)
+                        if txt and not has_tool_chunks:
+                            turn_emitted = True
                             emitted_tokens = True
-                            yield {"event": "token", "data": {"text": tok}}
-                    break
+                            yield {"event": "token", "data": {"text": txt}}
 
-                messages.append(final_message)
-                for tool_call in tool_calls:
-                    tool_calls_executed += 1
-                    tool_name = tool_call["name"]
-                    tool_args = tool_call.get("args", {})
-                    yield {
-                        "event": "status",
-                        "data": {"step": _TOOL_STATUS_LABELS.get(tool_name, f"Running {tool_name}…")},
-                    }
-                    target_tool = tool_map.get(tool_name)
-                    tool_result = target_tool.invoke(tool_args) if target_tool else f"Unknown tool: {tool_name}"
-                    logger.info(
-                        f"Chat stream tool call | user={user_id} | tool={tool_name} | args={json.dumps(tool_args)}"
+                    final_message = accumulated
+                    tool_calls = getattr(final_message, "tool_calls", None) if final_message is not None else None
+                    if not tool_calls:
+                        if final_message is not None and not turn_emitted:
+                            full_txt = _extract_chunk_text(final_message.content)
+                            for tok in _chunk_text_tokens(full_txt):
+                                emitted_tokens = True
+                                yield {"event": "token", "data": {"text": tok}}
+                        break
+
+                    messages.append(final_message)
+                    for tool_call in tool_calls:
+                        tool_calls_executed += 1
+                        tool_name = tool_call["name"]
+                        tool_args = tool_call.get("args", {})
+                        yield {
+                            "event": "status",
+                            "data": {"step": _TOOL_STATUS_LABELS.get(tool_name, f"Running {tool_name}…")},
+                        }
+                        target_tool = tool_map.get(tool_name)
+                        tool_result = target_tool.invoke(tool_args) if target_tool else f"Unknown tool: {tool_name}"
+                        logger.info(
+                            f"Chat stream tool call | user={user_id} | tool={tool_name} | args={json.dumps(tool_args)}"
+                        )
+                        messages.append(ToolMessage(content=str(tool_result), tool_call_id=tool_call["id"]))
+
+                # If still requesting tools after 4 rounds, stream a final tool-free synthesis
+                if final_message is not None and getattr(final_message, "tool_calls", None):
+                    yield {"event": "status", "data": {"step": "Synthesizing recommendation…"}}
+                    messages.append(
+                        SystemMessage(content="Tool call limit reached. Provide your best final answer using only the tool results already gathered.")
                     )
-                    messages.append(ToolMessage(content=str(tool_result), tool_call_id=tool_call["id"]))
+                    for chunk in llm.stream(messages, config=run_cfg):
+                        txt = _extract_chunk_text(chunk.content)
+                        if txt:
+                            emitted_tokens = True
+                            yield {"event": "token", "data": {"text": txt}}
 
-            # If still requesting tools after 4 rounds, stream a final tool-free synthesis
-            if final_message is not None and getattr(final_message, "tool_calls", None):
-                yield {"event": "status", "data": {"step": "Synthesizing recommendation…"}}
-                messages.append(
-                    SystemMessage(content="Tool call limit reached. Provide your best final answer using only the tool results already gathered.")
+                if not emitted_tokens:
+                    fallback_txt = _extract_chunk_text(final_message.content) if final_message is not None else ""
+                    for tok in _chunk_text_tokens(fallback_txt or "Done reviewing your workspace data."):
+                        yield {"event": "token", "data": {"text": tok}}
+
+                yield {
+                    "event": "artifacts",
+                    "data": {
+                        "proposals": list(collected_proposals),
+                        "charts": list(collected_charts),
+                    },
+                }
+                telemetry.record_ai_chat(
+                    used_llm=True,
+                    duration_ms=(time.perf_counter() - t0) * 1000.0,
+                    tool_calls=tool_calls_executed,
+                    proposals=len(collected_proposals),
                 )
-                for chunk in llm.stream(messages, config=run_cfg):
-                    txt = _extract_chunk_text(chunk.content)
-                    if txt:
-                        emitted_tokens = True
-                        yield {"event": "token", "data": {"text": txt}}
+                yield {"event": "done", "data": {}}
+                return
+            except Exception as exc:
+                if not emitted_tokens and attempt < 2 and _is_recoverable_model_err(exc):
+                    invalidate_llm_cache(get_active_model_name())
+                    collected_proposals.clear()
+                    collected_charts.clear()
+                    yield {"event": "status", "data": {"step": "Switching to active AI model…"}}
+                    continue
 
-            if not emitted_tokens:
-                fallback_txt = _extract_chunk_text(final_message.content) if final_message is not None else ""
-                for tok in _chunk_text_tokens(fallback_txt or "Done reviewing your workspace data."):
-                    yield {"event": "token", "data": {"text": tok}}
-
-            yield {
-                "event": "artifacts",
-                "data": {
-                    "proposals": list(collected_proposals),
-                    "charts": list(collected_charts),
-                },
-            }
-            telemetry.record_ai_chat(
-                used_llm=True,
-                duration_ms=(time.perf_counter() - t0) * 1000.0,
-                tool_calls=tool_calls_executed,
-                proposals=len(collected_proposals),
-            )
-            yield {"event": "done", "data": {}}
-        except Exception as exc:
-            telemetry.record_ai_chat(
-                used_llm=True,
-                duration_ms=(time.perf_counter() - t0) * 1000.0,
-                tool_calls=tool_calls_executed,
-                proposals=len(collected_proposals),
-                errored=True,
-            )
-            logger.error(f"Streaming chat error: {exc}")
-            yield {"event": "error", "data": {"message": "Could not complete response right now. Please try again."}}
-            yield {"event": "done", "data": {}}
+                telemetry.record_ai_chat(
+                    used_llm=True,
+                    duration_ms=(time.perf_counter() - t0) * 1000.0,
+                    tool_calls=tool_calls_executed,
+                    proposals=len(collected_proposals),
+                    errored=True,
+                )
+                logger.error(f"Streaming chat error: {exc}")
+                if not emitted_tokens:
+                    ans = _fallback_answer(message)
+                    for tok in _chunk_text_tokens(ans.get("response", "")):
+                        yield {"event": "token", "data": {"text": tok}}
+                yield {"event": "done", "data": {}}
+                return
 
     return chat, stream_chat
 

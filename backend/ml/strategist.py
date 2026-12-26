@@ -17,13 +17,7 @@ logger = get_logger(__name__)
 
 
 def _has_configured_llm_key() -> bool:
-    key_map = {
-        "groq": GROQ_API_KEY,
-        "gemini": GOOGLE_API_KEY,
-        "openai": OPENAI_API_KEY,
-        "anthropic": ANTHROPIC_API_KEY,
-    }
-    return bool(key_map.get(LLM_PROVIDER))
+    return bool(GROQ_API_KEY or GOOGLE_API_KEY or OPENAI_API_KEY or ANTHROPIC_API_KEY)
 
 
 def default_training_plan(profile: dict) -> TrainingPlan:
