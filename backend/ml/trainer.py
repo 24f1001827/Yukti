@@ -89,6 +89,11 @@ def _monotonic_vector(numeric_cols: list[str], total_transformed_features: int) 
     return cst
 
 
+def _safe_expm1_inverse(x: np.ndarray) -> np.ndarray:
+    """Top-level inverse log1p transform so joblib/pickle can serialize RidgeElasticity bundles."""
+    return np.maximum(np.expm1(np.clip(x, -10.0, 20.0)), 0.0)
+
+
 def _make_candidate_pipeline(
     model_key: str,
     numeric_cols: list[str],
@@ -100,7 +105,8 @@ def _make_candidate_pipeline(
         reg = TransformedTargetRegressor(
             regressor=Ridge(alpha=2.0),
             func=np.log1p,
-            inverse_func=lambda x: np.maximum(np.expm1(np.clip(x, -10, 20)), 0.0),
+            inverse_func=_safe_expm1_inverse,
+            check_inverse=False,
         )
         return "RidgeElasticity", Pipeline([("prep", prep), ("model", reg)])
 

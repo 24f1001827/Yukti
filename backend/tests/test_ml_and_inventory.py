@@ -84,6 +84,23 @@ class MLAndInventoryUnitTests(unittest.TestCase):
             self.assertIn("rmse", res["metrics"])
             self.assertGreater(res["metrics"]["r2"], 0.3)
 
+            # Explicitly verify every candidate model (especially ridge_elasticity) pickles & reloads cleanly via joblib
+            import joblib
+            from models.schemas import TrainingPlan
+
+            for candidate_key in ["ridge_elasticity", "hist_gb_monotonic", "hist_gb_poisson", "random_forest", "extra_trees"]:
+                single_plan = TrainingPlan(
+                    candidate_models=[candidate_key],
+                    use_log_price=True,
+                    enable_lags=True,
+                    outlier_clip_quantile=0.99,
+                    strategy_explanation=f"Verify {candidate_key} serialization",
+                )
+                c_res = train_best_pipeline(daily_df, unique_id=f"test-{candidate_key}", plan=single_plan, profile=profile)
+                loaded = joblib.load(c_res["model_path"])
+                preds = loaded["pipeline"].predict(daily_df[loaded["feature_cols"]].head(5))
+                self.assertEqual(len(preds), 5)
+
 
 if __name__ == "__main__":
     unittest.main()
