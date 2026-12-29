@@ -32,12 +32,14 @@ from core.config import (
 )
 from core.database import SessionLocal, get_db
 from core.database_models import User
-from core.dependencies import get_current_user
+from core.dependencies import get_current_user, require_roles
 from core.logger import get_logger
 from models.schemas import (
     AdminCreateUserRequest,
+    ChangePasswordRequest,
     ForgotPasswordRequest,
     LoginRequest,
+    ProfileUpdateRequest,
     RegisterRequest,
     ResetPasswordRequest,
 )
@@ -85,6 +87,7 @@ def _user_payload(user: User) -> dict:
         "id": user.id,
         "email": user.email,
         "name": user.name,
+        "phone": getattr(user, "phone", None),
         "profile_picture": user.profile_picture,
         "is_admin": role == "admin",
         "is_active": getattr(user, "is_active", True),
@@ -183,6 +186,7 @@ def register(
     user = User(
         email=email,
         name=payload.name.strip(),
+        phone=payload.phone,
         hashed_password=password_context.hash(payload.password),
         auth_provider="local",
         is_admin=(role == "admin"),
@@ -228,6 +232,42 @@ def get_me(current_user: User = Depends(get_current_user)):
     return _user_payload(current_user)
 
 
+@router.put("/profile")
+def update_my_profile(
+    payload: ProfileUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("owner", "admin")),
+):
+    current_user.name = payload.name
+    current_user.phone = payload.phone
+    db.commit()
+    db.refresh(current_user)
+    return _user_payload(current_user)
+
+
+@router.put("/password")
+def change_my_password(
+    payload: ChangePasswordRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("owner", "admin")),
+):
+    _check_rate_limit(request, "change_password")
+    if not current_user.hashed_password or not password_context.verify(
+        payload.current_password, current_user.hashed_password
+    ):
+        raise HTTPException(status_code=400, detail="Current password is incorrect.")
+    if payload.current_password == payload.new_password:
+        raise HTTPException(status_code=400, detail="New password must be different from your current password.")
+
+    current_user.hashed_password = password_context.hash(payload.new_password)
+    db.commit()
+    db.refresh(current_user)
+    _set_session(response, current_user)
+    return {"message": "Password updated successfully.", "user": _user_payload(current_user)}
+
+
 @router.get("/users")
 def list_users(
     current_user: User = Depends(get_current_user),
@@ -255,6 +295,7 @@ def admin_create_user(
     user = User(
         email=email,
         name=payload.name.strip(),
+        phone=payload.phone,
         hashed_password=password_context.hash(payload.password),
         auth_provider="local",
         is_admin=(role == "admin"),

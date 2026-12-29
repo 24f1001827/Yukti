@@ -79,30 +79,142 @@
       </div>
 
       <div class="mobile-signout">
-        <span class="mobile-user-name">{{ authStore.user?.name }}</span>
-        <n-button size="small" @click="handleLogout">Sign out</n-button>
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <span class="mobile-user-name">{{ authStore.user?.name }}</span>
+          <span v-if="authStore.user?.phone" class="pi-mono" style="font-size: 11px; color: var(--ink-3)">
+            {{ authStore.user.phone }}
+          </span>
+        </div>
+        <div style="display: flex; gap: 8px">
+          <n-button v-if="authStore.canManage" size="small" secondary @click="openProfileModal">
+            Profile
+          </n-button>
+          <n-button size="small" @click="handleLogout">Sign out</n-button>
+        </div>
       </div>
     </nav>
 
     <div class="rail-foot">
-      <div class="profile-row">
-        <img v-if="authStore.user?.profile_picture" :src="authStore.user.profile_picture" class="profile-avatar" alt="" />
-        <div v-else class="profile-initials">{{ initials }}</div>
-        <div class="profile-meta">
-          <p class="profile-name">{{ authStore.user?.name || 'Account' }}</p>
-          <p class="profile-email">{{ authStore.user?.email }}</p>
+      <div class="profile-row" :class="{ editable: authStore.canManage }">
+        <div
+          class="profile-click-zone"
+          :role="authStore.canManage ? 'button' : undefined"
+          :tabindex="authStore.canManage ? 0 : undefined"
+          :title="authStore.canManage ? 'Edit profile & password' : undefined"
+          @click="authStore.canManage && openProfileModal()"
+          @keydown.enter="authStore.canManage && openProfileModal()"
+        >
+          <img v-if="authStore.user?.profile_picture" :src="authStore.user.profile_picture" class="profile-avatar" alt="" />
+          <div v-else class="profile-initials">{{ initials }}</div>
+          <div class="profile-meta">
+            <div class="profile-name-row">
+              <p class="profile-name">{{ authStore.user?.name || 'Account' }}</p>
+              <Pencil v-if="authStore.canManage" :size="11" class="profile-edit-ico" />
+            </div>
+            <p class="profile-email">{{ authStore.user?.phone || authStore.user?.email }}</p>
+          </div>
         </div>
         <button class="signout-icon-btn" title="Sign out" aria-label="Sign out" @click="handleLogout">
           <LogOut :size="15" />
         </button>
       </div>
     </div>
+
+    <!-- Owner / Admin Account & Profile Settings Modal -->
+    <n-modal
+      v-if="authStore.canManage"
+      v-model:show="showProfileModal"
+      preset="card"
+      title="Account &amp; Profile Settings"
+      style="width: 460px; max-width: calc(100vw - 24px)"
+    >
+      <div class="prof-modal-body">
+        <div class="acct-id-strip">
+          <div>
+            <span class="acct-kicker">SIGNED IN AS</span>
+            <strong class="acct-email pi-mono">{{ authStore.user?.email }}</strong>
+          </div>
+          <n-tag type="success" size="small" round>{{ roleLabel }}</n-tag>
+        </div>
+
+        <!-- Section 1: Display Name & Mobile Number -->
+        <div class="prof-section">
+          <h4 class="prof-heading">Profile Details</h4>
+          <div class="prof-field">
+            <label>Name / Business Display Name</label>
+            <n-input v-model:value="profileForm.name" placeholder="e.g. Aarav Sharma" maxlength="100" />
+          </div>
+          <div class="prof-field">
+            <label>Mobile Number</label>
+            <n-input v-model:value="profileForm.phone" placeholder="e.g. +91 98765 43210" maxlength="24" />
+          </div>
+          <div class="prof-actions">
+            <n-button
+              type="primary"
+              size="small"
+              :loading="savingProfile"
+              :disabled="!profileForm.name?.trim()"
+              @click="saveProfile"
+            >
+              Save Profile
+            </n-button>
+          </div>
+        </div>
+
+        <n-divider style="margin: 14px 0" />
+
+        <!-- Section 2: Change Password -->
+        <div class="prof-section">
+          <h4 class="prof-heading">Change Password</h4>
+          <div class="prof-field">
+            <label>Current Password</label>
+            <n-input
+              v-model:value="pwForm.current_password"
+              type="password"
+              show-password-on="click"
+              placeholder="Enter current password"
+            />
+          </div>
+          <div class="prof-field">
+            <label>New Password (min. 8 characters)</label>
+            <n-input
+              v-model:value="pwForm.new_password"
+              type="password"
+              show-password-on="click"
+              placeholder="Choose new password"
+            />
+          </div>
+          <div class="prof-field">
+            <label>Confirm New Password</label>
+            <n-input
+              v-model:value="pwForm.confirm_password"
+              type="password"
+              show-password-on="click"
+              placeholder="Re-enter new password"
+            />
+          </div>
+          <div class="prof-actions">
+            <n-button
+              secondary
+              type="primary"
+              size="small"
+              :loading="savingPw"
+              :disabled="!pwForm.current_password || !pwForm.new_password"
+              @click="savePassword"
+            >
+              Update Password
+            </n-button>
+          </div>
+        </div>
+      </div>
+    </n-modal>
   </aside>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import {
   Boxes,
   Compass,
@@ -112,13 +224,14 @@ import {
   LogOut,
   Menu,
   Package,
+  Pencil,
   Search,
   ShieldCheck,
   ShoppingBag,
   TrendingUp,
   Users,
 } from 'lucide-vue-next'
-import { NButton } from 'naive-ui'
+import { NButton, NDivider, NInput, NModal, NTag } from 'naive-ui'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useTrainingStore } from '@/stores/training'
@@ -132,6 +245,12 @@ const notifStore = useNotificationsStore()
 const trainingStore = useTrainingStore()
 const uiStore = useUiStore()
 const mobileOpen = ref(false)
+
+const showProfileModal = ref(false)
+const savingProfile = ref(false)
+const savingPw = ref(false)
+const profileForm = reactive({ name: '', phone: '' })
+const pwForm = reactive({ current_password: '', new_password: '', confirm_password: '' })
 
 const isPredictionsRoute = computed(() => route.name === 'predictions')
 
@@ -150,6 +269,69 @@ const roleLabel = computed(() => {
   if (authStore.role === 'employee') return 'Staff'
   return 'Owner'
 })
+
+function extractErr(err, fallback) {
+  const detail = err?.response?.data?.detail
+  if (Array.isArray(detail) && detail.length) {
+    return detail[0]?.msg?.replace(/^Value error,\s*/i, '') || fallback
+  }
+  return detail || fallback
+}
+
+function openProfileModal() {
+  if (!authStore.canManage) return
+  mobileOpen.value = false
+  profileForm.name = authStore.user?.name || ''
+  profileForm.phone = authStore.user?.phone || ''
+  pwForm.current_password = ''
+  pwForm.new_password = ''
+  pwForm.confirm_password = ''
+  showProfileModal.value = true
+}
+
+async function saveProfile() {
+  if (!profileForm.name.trim()) return
+  savingProfile.value = true
+  try {
+    const updated = await authStore.updateProfile({
+      name: profileForm.name.trim(),
+      phone: profileForm.phone?.trim() || null,
+    })
+    profileForm.name = updated.name
+    profileForm.phone = updated.phone || ''
+    toast.success('Profile updated')
+  } catch (err) {
+    toast.error(extractErr(err, 'Could not update profile'))
+  } finally {
+    savingProfile.value = false
+  }
+}
+
+async function savePassword() {
+  if (pwForm.new_password.length < 8) {
+    toast.error('New password must be at least 8 characters')
+    return
+  }
+  if (pwForm.new_password !== pwForm.confirm_password) {
+    toast.error('New passwords do not match')
+    return
+  }
+  savingPw.value = true
+  try {
+    await authStore.changePassword({
+      current_password: pwForm.current_password,
+      new_password: pwForm.new_password,
+    })
+    pwForm.current_password = ''
+    pwForm.new_password = ''
+    pwForm.confirm_password = ''
+    toast.success('Password updated')
+  } catch (err) {
+    toast.error(extractErr(err, 'Could not update password'))
+  } finally {
+    savingPw.value = false
+  }
+}
 
 function goToInsights() {
   mobileOpen.value = false
@@ -327,11 +509,28 @@ function handleLogout() {
 .profile-row {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 6px;
   padding: 6px 8px;
   border-radius: 9px;
   background: var(--surface);
   border: 1px solid var(--hairline);
+  transition: border-color 0.15s;
+}
+
+.profile-row.editable:hover {
+  border-color: var(--brand-border);
+}
+
+.profile-click-zone {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.profile-row.editable .profile-click-zone {
+  cursor: pointer;
 }
 
 .profile-avatar,
@@ -357,6 +556,12 @@ function handleLogout() {
   min-width: 0;
 }
 
+.profile-name-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .profile-name {
   font-size: 12.5px;
   font-weight: 600;
@@ -364,6 +569,18 @@ function handleLogout() {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.profile-edit-ico {
+  color: var(--ink-4);
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.14s, color 0.14s;
+}
+
+.profile-row.editable:hover .profile-edit-ico {
+  opacity: 1;
+  color: var(--brand);
 }
 
 .profile-email {
@@ -388,6 +605,69 @@ function handleLogout() {
 .signout-icon-btn:hover {
   background: var(--bg-hover);
   color: var(--ink);
+}
+
+/* Profile Modal */
+.prof-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.acct-id-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--hairline);
+  margin-bottom: 12px;
+}
+
+.acct-kicker {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  color: var(--ink-3);
+}
+
+.acct-email {
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.prof-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.prof-heading {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.prof-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.prof-field label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.prof-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 2px;
 }
 
 .mobile-signout {

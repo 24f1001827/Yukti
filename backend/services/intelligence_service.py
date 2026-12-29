@@ -81,9 +81,10 @@ def compute_customer_retention(
 
     by_customer: dict[str, dict[str, Any]] = {}
     for o in orders:
+        phone = (getattr(o, "customer_phone", None) or "").strip()
         email = (o.customer_email or "").strip()
         name = (o.customer_name or "").strip()
-        key = email.lower() if email else name.lower()
+        key = phone.lower() if phone else (email.lower() if email else name.lower())
         if not key or key in {"guest", "walk-in", "walk in", "unknown", "anonymous"}:
             continue
 
@@ -91,7 +92,8 @@ def compute_customer_retention(
         if not rec:
             rec = {
                 "customer_key": key,
-                "customer_name": name or (email.split("@")[0] if email else "Customer"),
+                "customer_name": name or phone or (email.split("@")[0] if email else "Customer"),
+                "customer_phone": phone or None,
                 "customer_email": email or None,
                 "orders_count": 0,
                 "total_spent": 0.0,
@@ -99,8 +101,13 @@ def compute_customer_retention(
                 "dates": [],
             }
             by_customer[key] = rec
-        elif name and rec["customer_name"] == (rec["customer_email"] or "").split("@")[0]:
-            rec["customer_name"] = name
+        else:
+            if name and rec["customer_name"] in {rec["customer_phone"], (rec["customer_email"] or "").split("@")[0], "Customer"}:
+                rec["customer_name"] = name
+            if phone and not rec["customer_phone"]:
+                rec["customer_phone"] = phone
+            if email and not rec["customer_email"]:
+                rec["customer_email"] = email
 
         rec["orders_count"] += 1
         rec["total_spent"] += float(o.total_revenue or 0.0)
@@ -143,6 +150,7 @@ def compute_customer_retention(
 
         item: dict[str, Any] = {
             "customer_name": rec["customer_name"],
+            "customer_phone": rec["customer_phone"],
             "customer_email": rec["customer_email"],
             "orders_count": orders_cnt,
             "total_spent": round(rec["total_spent"], 2),

@@ -239,9 +239,9 @@
             </div>
 
             <div class="map-field">
-              <label>Customer Email</label>
+              <label>Customer Mobile</label>
               <n-select
-                v-model:value="editableMapping.customer_email"
+                v-model:value="editableMapping.customer_phone"
                 size="small"
                 clearable
                 placeholder="— Optional —"
@@ -437,10 +437,10 @@
       <n-form label-placement="top">
         <n-grid :cols="2" :x-gap="14">
           <n-form-item-gi label="Customer Name">
-            <n-input v-model:value="orderForm.customer_name" placeholder="Jane Doe" />
+            <n-input v-model:value="orderForm.customer_name" placeholder="e.g. Rajesh Kumar" />
           </n-form-item-gi>
-          <n-form-item-gi label="Customer Email">
-            <n-input v-model:value="orderForm.customer_email" placeholder="jane@example.com" />
+          <n-form-item-gi label="Customer Mobile Number">
+            <n-input v-model:value="orderForm.customer_phone" placeholder="e.g. 98765 43210" />
           </n-form-item-gi>
           <n-form-item-gi label="Order Timestamp">
             <n-date-picker v-model:value="orderForm.order_time" type="datetime" style="width: 100%" />
@@ -491,8 +491,8 @@
     <n-modal v-model:show="showDetail" preset="card" :title="`Order ${selectedOrder?.order_id?.slice(0, 8) || ''}`" style="width: 540px">
       <div v-if="selectedOrder">
         <n-descriptions bordered :column="2" size="small">
-          <n-descriptions-item label="Customer">{{ selectedOrder.customer_name || 'Guest' }}</n-descriptions-item>
-          <n-descriptions-item label="Email">{{ selectedOrder.customer_email || '—' }}</n-descriptions-item>
+          <n-descriptions-item label="Customer">{{ selectedOrder.customer_name || 'Walk-in' }}</n-descriptions-item>
+          <n-descriptions-item label="Mobile">{{ selectedOrder.customer_phone || selectedOrder.customer_email || '—' }}</n-descriptions-item>
           <n-descriptions-item label="Date">{{ new Date(selectedOrder.order_time).toLocaleString() }}</n-descriptions-item>
           <n-descriptions-item label="Channel">{{ selectedOrder.channel || '—' }}</n-descriptions-item>
           <n-descriptions-item label="Revenue">${{ selectedOrder.total_revenue?.toFixed(2) }}</n-descriptions-item>
@@ -598,6 +598,7 @@ const editableMapping = ref({
   date_dayfirst: true,
   invoice_id: null,
   customer_name: null,
+  customer_phone: null,
   customer_email: null,
   unit_cost: null,
   channel: null,
@@ -811,7 +812,7 @@ const productOptions = computed(() =>
 
 const orderForm = ref({
   customer_name: '',
-  customer_email: '',
+  customer_phone: '',
   order_time: Date.now(),
   channel: null,
   is_promotion: false,
@@ -833,7 +834,17 @@ const orderProfit = computed(() =>
 const orderColumns = computed(() => {
   const cols = [
     { title: 'Timestamp', key: 'order_time', width: 170, render: (r) => h('span', { class: 'pi-mono', style: 'font-size:12px' }, new Date(r.order_time).toLocaleString()) },
-    { title: 'Customer', key: 'customer_name', render: (r) => r.customer_name || 'Guest' },
+    {
+      title: 'Customer',
+      key: 'customer_name',
+      render: (r) =>
+        h('div', { style: 'display:flex;flex-direction:column' }, [
+          h('span', null, r.customer_name || r.customer_phone || 'Walk-in'),
+          r.customer_phone && r.customer_name
+            ? h('span', { class: 'pi-mono', style: 'font-size:11px;color:var(--ink-3)' }, r.customer_phone)
+            : null,
+        ]),
+    },
     { title: 'Items', key: 'items', render: (r) => `${r.items?.length || 0} item(s)` },
     { title: 'Revenue', key: 'total_revenue', render: (r) => h('strong', { class: 'pi-mono' }, `$${(r.total_revenue ?? 0).toFixed(2)}`) },
   ]
@@ -882,7 +893,11 @@ const productColumns = computed(() => {
 
 const customerColumns = [
   { title: 'Customer', key: 'customer_name', render: (r) => r.customer_name || '—' },
-  { title: 'Email', key: 'customer_email' },
+  {
+    title: 'Mobile Number',
+    key: 'customer_phone',
+    render: (r) => h('span', { class: 'pi-mono' }, r.customer_phone || r.customer_email || '—'),
+  },
   { title: 'Orders', key: 'total_orders' },
   { title: 'Total Spent', key: 'total_spent', render: (r) => h('strong', { class: 'pi-mono' }, `$${(r.total_spent ?? 0).toFixed(2)}`) },
   { title: 'First Order', key: 'first_order', render: (r) => h('span', { class: 'pi-mono' }, r.first_order) },
@@ -941,7 +956,7 @@ async function submitOrder() {
   try {
     await ordersStore.createOrder({
       customer_name: orderForm.value.customer_name || null,
-      customer_email: orderForm.value.customer_email || null,
+      customer_phone: orderForm.value.customer_phone || null,
       order_time: new Date(orderForm.value.order_time).toISOString(),
       channel: orderForm.value.channel,
       is_promotion: orderForm.value.is_promotion,
@@ -953,14 +968,17 @@ async function submitOrder() {
     showOrderForm.value = false
     orderForm.value = {
       customer_name: '',
-      customer_email: '',
+      customer_phone: '',
       order_time: Date.now(),
       channel: null,
       is_promotion: false,
       line_items: [{ product_id: null, quantity: 1, unit_price: null, unit_cost: null, inventory_level: null }],
     }
   } catch (err) {
-    orderError.value = err.response?.data?.detail || 'Failed to create order'
+    const detail = err.response?.data?.detail
+    orderError.value = Array.isArray(detail) && detail.length
+      ? (detail[0]?.msg?.replace(/^Value error,\s*/i, '') || 'Invalid order details')
+      : (detail || 'Failed to create order')
   } finally {
     submitting.value = false
   }

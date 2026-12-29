@@ -33,5 +33,33 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { token, user, role, isAdmin, isOwner, isEmployee, canManage, isAuthenticated, setToken, logout, fetchUser }
+  async function updateProfile(payload) {
+    const response = await api.put('/auth/profile', payload)
+    user.value = response.data
+    return response.data
+  }
+
+  async function changePassword(payload) {
+    const response = await api.put('/auth/password', payload)
+    if (response.data?.user) {
+      user.value = response.data.user
+    }
+    return response.data
+  }
+
+  return {
+    token,
+    user,
+    role,
+    isAdmin,
+    isOwner,
+    isEmployee,
+    canManage,
+    isAuthenticated,
+    setToken,
+    logout,
+    fetchUser,
+    updateProfile,
+    changePassword,
+  }
 })

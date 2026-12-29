@@ -58,6 +58,9 @@ def ensure_schema(bind_target=None) -> None:
             ("inventory_recommendations", json_type),
             ("model_summary", json_type),
         ],
+        "orders": [
+            ("customer_phone", "VARCHAR"),
+        ],
     }
 
     def _apply_alter(conn):
@@ -83,6 +86,8 @@ def ensure_schema(bind_target=None) -> None:
                 conn.execute(text(f"UPDATE users SET role = 'admin' WHERE is_admin = {bool_true}"))
             if "workspace_owner_id" not in user_cols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN workspace_owner_id INTEGER"))
+            if "phone" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN phone VARCHAR"))
 
     if isinstance(target, Connection):
         _apply_alter(target)

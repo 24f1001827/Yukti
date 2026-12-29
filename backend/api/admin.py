@@ -329,6 +329,7 @@ def list_workspaces(
                 "id": owner.id,
                 "name": owner.name,
                 "email": owner.email,
+                "phone": getattr(owner, "phone", None),
                 "role": role,
                 "is_active": getattr(owner, "is_active", True),
                 "optimization_objective": owner.optimization_objective or "revenue",
@@ -359,6 +360,7 @@ def provision_workspace(
     user = User(
         email=email,
         name=payload.name.strip(),
+        phone=payload.phone,
         hashed_password=password_context.hash(payload.password),
         auth_provider="local",
         is_admin=(payload.role == "admin"),

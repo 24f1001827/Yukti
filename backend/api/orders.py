@@ -9,7 +9,7 @@ import uuid
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 import pandas as pd
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -17,6 +17,7 @@ from core.database import get_db
 from core.database_models import BusinessCalendar, Order, OrderLineItem, Product, User
 from core.dependencies import get_current_user, get_workspace_id, is_employee, require_roles
 from core.logger import get_logger
+from models.schemas import normalize_phone_number
 
 router = APIRouter()
 logger = get_logger(__name__)
@@ -41,12 +42,18 @@ class LineItemInput(BaseModel):
 
 class OrderCreate(BaseModel):
     customer_name: Optional[str] = None
+    customer_phone: Optional[str] = None
     customer_email: Optional[str] = None
     order_time: Optional[str] = None
     channel: Optional[str] = None
     is_promotion: Optional[bool] = False
     notes: Optional[str] = None
     line_items: List[LineItemInput]
+
+    @field_validator("customer_phone")
+    @classmethod
+    def validate_customer_phone(cls, value: Optional[str]) -> Optional[str]:
+        return normalize_phone_number(value)
 
 
 @router.post("", include_in_schema=False)
@@ -90,6 +97,7 @@ def create_order(
         user_id=ws_id,
         order_id=order_id,
         customer_name=order.customer_name,
+        customer_phone=order.customer_phone,
         customer_email=order.customer_email,
         order_time=order_time,
         date=order_time.strftime("%Y-%m-%d"),
@@ -174,6 +182,7 @@ def get_orders(
         {
             "order_id": o.order_id,
             "customer_name": o.customer_name,
+            "customer_phone": getattr(o, "customer_phone", None),
             "customer_email": o.customer_email,
             "order_time": o.order_time,
             "date": o.date,
@@ -195,12 +204,17 @@ def get_summary(
 ):
     ws_id = get_workspace_id(current_user)
     hide = is_employee(current_user)
+    cust_ident_expr = func.coalesce(
+        func.nullif(Order.customer_phone, ""),
+        func.nullif(Order.customer_email, ""),
+        func.nullif(Order.customer_name, ""),
+    )
     agg = (
         db.query(
             func.count(Order.id),
             func.coalesce(func.sum(Order.total_revenue), 0.0),
             func.coalesce(func.sum(Order.total_profit), 0.0),
-            func.count(func.distinct(Order.customer_email)),
+            func.count(func.distinct(cust_ident_expr)),
             func.min(Order.date),
             func.max(Order.date),
         )
@@ -351,25 +365,34 @@ def get_customers(
 ):
     ws_id = get_workspace_id(current_user)
     hide = is_employee(current_user)
+    ident_expr = func.coalesce(
+        func.nullif(Order.customer_phone, ""),
+        func.nullif(Order.customer_email, ""),
+        func.nullif(Order.customer_name, ""),
+    )
     rows = (
         db.query(
-            Order.customer_email,
+            ident_expr.label("customer_key"),
             func.max(Order.customer_name).label("customer_name"),
+            func.max(Order.customer_phone).label("customer_phone"),
+            func.max(Order.customer_email).label("customer_email"),
             func.count(Order.id).label("total_orders"),
             func.coalesce(func.sum(Order.total_revenue), 0.0).label("total_spent"),
             func.coalesce(func.sum(Order.total_profit), 0.0).label("total_profit"),
             func.min(Order.date).label("first_order"),
             func.max(Order.date).label("last_order"),
         )
-        .filter(Order.user_id == ws_id, Order.customer_email.isnot(None))
-        .group_by(Order.customer_email)
+        .filter(Order.user_id == ws_id, ident_expr.isnot(None))
+        .group_by(ident_expr)
         .order_by(func.sum(Order.total_revenue).desc())
         .all()
     )
     return [
         {
-            "customer_email": r.customer_email,
+            "customer_key": r.customer_key,
             "customer_name": r.customer_name,
+            "customer_phone": r.customer_phone,
+            "customer_email": r.customer_email,
             "total_orders": int(r.total_orders),
             "total_spent": round(float(r.total_spent), 2),
             "total_profit": None if hide else round(float(r.total_profit), 2),
@@ -385,12 +408,12 @@ def download_template(current_user: User = Depends(get_current_user)):
     output = StringIO()
     writer = csv.writer(output)
     writer.writerow([
-        "customer_name", "customer_email", "order_time", "channel",
+        "customer_name", "customer_phone", "order_time", "channel",
         "is_promotion", "product_id", "quantity", "unit_price", "unit_cost", "inventory_level",
     ])
-    writer.writerow(["John Doe", "john@example.com", "2024-01-15 10:30:00", "in-store", "0", "P001", "2", "29.99", "15.00", "200"])
-    writer.writerow(["John Doe", "john@example.com", "2024-01-15 10:30:00", "in-store", "0", "P002", "1", "49.99", "25.00", "150"])
-    writer.writerow(["Jane Smith", "jane@example.com", "2024-01-15 14:00:00", "online", "1", "P001", "3", "24.99", "15.00", "197"])
+    writer.writerow(["Aarav Sharma", "9876543210", "2025-01-15 10:30:00", "in-store", "0", "P001", "2", "29.99", "15.00", "200"])
+    writer.writerow(["Aarav Sharma", "9876543210", "2025-01-15 10:30:00", "in-store", "0", "P002", "1", "49.99", "25.00", "150"])
+    writer.writerow(["Priya Nair", "9123456789", "2025-01-15 14:00:00", "online", "1", "P001", "3", "24.99", "15.00", "197"])
     output.seek(0)
     return StreamingResponse(
         iter([output.getvalue()]),
@@ -425,8 +448,13 @@ async def import_orders(
         for p in db.query(Product).filter(Product.user_id == ws_id).all()
     }
 
-    if "order_time" in df.columns and "customer_email" in df.columns:
-        df["_order_key"] = df["customer_email"].fillna("guest") + "|" + df["order_time"].astype(str)
+    ident_col = (
+        "customer_phone"
+        if "customer_phone" in df.columns
+        else ("customer_email" if "customer_email" in df.columns else None)
+    )
+    if "order_time" in df.columns and ident_col:
+        df["_order_key"] = df[ident_col].fillna("guest").astype(str) + "|" + df["order_time"].astype(str)
     else:
         df["_order_key"] = df.index.astype(str)
 
@@ -446,13 +474,25 @@ async def import_orders(
             continue
 
         order_id = str(uuid.uuid4())
+        raw_phone = (
+            str(group["customer_phone"].iloc[0]).strip()
+            if "customer_phone" in group.columns and pd.notna(group["customer_phone"].iloc[0])
+            else None
+        )
+        if raw_phone and raw_phone.endswith(".0"):
+            raw_phone = raw_phone[:-2]
+        try:
+            customer_phone = normalize_phone_number(raw_phone) if raw_phone else None
+        except ValueError:
+            customer_phone = raw_phone
+
         customer_email = (
-            group["customer_email"].iloc[0]
+            str(group["customer_email"].iloc[0]).strip()
             if "customer_email" in group.columns and pd.notna(group["customer_email"].iloc[0])
             else None
         )
         customer_name = (
-            group["customer_name"].iloc[0]
+            str(group["customer_name"].iloc[0]).strip()
             if "customer_name" in group.columns and pd.notna(group["customer_name"].iloc[0])
             else None
         )
@@ -514,6 +554,7 @@ async def import_orders(
                 user_id=ws_id,
                 order_id=order_id,
                 customer_name=customer_name,
+                customer_phone=customer_phone,
                 customer_email=customer_email,
                 order_time=order_time,
                 date=order_time.strftime("%Y-%m-%d"),

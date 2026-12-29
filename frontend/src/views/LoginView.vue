@@ -5,7 +5,7 @@
         <YuktiLogo />
       </RouterLink>
       <div class="auth-top-right">
-        <button class="theme-chip" aria-label="Toggle theme" @click="uiStore.toggleTheme()">
+        <button class="theme-chip" type="button" aria-label="Toggle theme" @click="uiStore.toggleTheme()">
           <Sun v-if="uiStore.isDark" :size="15" />
           <Moon v-else :size="15" />
         </button>
@@ -46,7 +46,26 @@
               Forgot password?
             </RouterLink>
           </div>
-          <input v-model="form.password" type="password" autocomplete="current-password" placeholder="••••••••" required minlength="8" maxlength="128" />
+          <div class="pw-wrap">
+            <input
+              v-model="form.password"
+              :type="showPw ? 'text' : 'password'"
+              autocomplete="current-password"
+              placeholder="••••••••"
+              required
+              minlength="8"
+              maxlength="128"
+            />
+            <button
+              type="button"
+              class="eye-btn"
+              :aria-label="showPw ? 'Hide password' : 'Show password'"
+              @click="showPw = !showPw"
+            >
+              <EyeOff v-if="showPw" :size="15" />
+              <Eye v-else :size="15" />
+            </button>
+          </div>
         </label>
 
         <button class="f-submit" type="submit" :disabled="loading">
@@ -65,7 +84,7 @@
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Motion } from 'motion-v'
-import { Moon, Sun } from 'lucide-vue-next'
+import { Eye, EyeOff, Moon, Sun } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
@@ -76,6 +95,7 @@ const router = useRouter()
 const authStore = useAuthStore()
 const uiStore = useUiStore()
 const loading = ref(false)
+const showPw = ref(false)
 const error = ref('')
 const form = reactive({ email: '', password: '' })
 
@@ -117,6 +137,23 @@ async function submit() {
 .forgot-link:hover { text-decoration: underline; }
 .f-label input { width: 100%; height: 40px; border: 1px solid var(--hairline-strong); border-radius: 9px; padding: 0 12px; color: var(--ink); background: var(--bg-subtle); font: inherit; font-size: 13.5px; outline: none; transition: border-color 0.14s, box-shadow 0.14s; }
 .f-label input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-ring); }
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 38px; }
+.eye-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.eye-btn:hover { color: var(--ink); }
 .f-submit { width: 100%; height: 42px; margin-top: 8px; border: 1px solid var(--brand); border-radius: 9px; background: var(--brand-solid); color: #ffffff; font-size: 13.5px; font-weight: 650; cursor: pointer; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.22); transition: background 0.14s; }
 .f-submit:hover:not(:disabled) { background: var(--brand); }
 .f-submit:disabled { opacity: 0.65; cursor: wait; }

@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from core.database_models import ImportProfile, Order, OrderLineItem, Product
 from core.logger import get_logger
 from ml.strategist import _has_configured_llm_key
+from models.schemas import normalize_phone_number
 
 logger = get_logger(__name__)
 
@@ -23,7 +24,7 @@ _HEADER_KEYWORDS = {
     "qty", "quantity", "units", "billed", "nos", "pcs",
     "price", "rate", "mrp", "amount", "total", "revenue", "value", "sales",
     "date", "time", "timestamp", "voucher", "invoice", "bill", "order",
-    "customer", "party", "buyer", "client", "email", "channel", "source",
+    "customer", "party", "buyer", "client", "phone", "mobile", "contact", "whatsapp", "email", "channel", "source",
     "cost", "cogs", "stock", "inventory", "promo", "discount",
 }
 
@@ -67,6 +68,11 @@ _SYNONYMS: dict[str, list[tuple[str, float]]] = {
         ("customer_name", 1.0), ("party_name", 0.97), ("party_account_name", 0.96),
         ("buyer_name", 0.95), ("client_name", 0.94), ("billing_name", 0.92),
         ("customer", 0.9), ("party", 0.88), ("buyer", 0.88), ("account_name", 0.85),
+    ],
+    "customer_phone": [
+        ("customer_phone", 1.0), ("mobile_number", 0.98), ("mobile_no", 0.98), ("mobile", 0.96),
+        ("phone_number", 0.97), ("phone_no", 0.97), ("phone", 0.95), ("contact_number", 0.95),
+        ("contact_no", 0.95), ("whatsapp", 0.93), ("buyer_phone", 0.96), ("cell", 0.86),
     ],
     "customer_email": [
         ("customer_email", 1.0), ("buyer_email", 0.96), ("billing_email", 0.95),
@@ -367,6 +373,17 @@ def _propose_column_mapping(columns: list[str], df: pd.DataFrame) -> tuple[dict[
         if email_hits >= max(1, len(sample_vals) // 2):
             scores["customer_email"][col] = max(scores["customer_email"][col], 0.92)
 
+        phone_hits = 0
+        for v in sample_vals:
+            raw_p = str(v).strip()
+            if raw_p.endswith(".0"):
+                raw_p = raw_p[:-2]
+            digits_p = re.sub(r"\D+", "", raw_p)
+            if (len(digits_p) == 10 and digits_p[0] in "6789") or (len(digits_p) == 12 and digits_p.startswith("91") and digits_p[2] in "6789"):
+                phone_hits += 1
+        if phone_hits >= max(1, len(sample_vals) // 2):
+            scores["customer_phone"][col] = max(scores["customer_phone"][col], 0.92)
+
         num_hits = sum(1 for v in sample_vals if clean_numeric(v, allow_unit_suffix=True) is not None)
         if num_hits == 0:
             # Non-numeric columns cannot be quantity, unit_price, line_total, unit_cost, or inventory_level
@@ -385,6 +402,7 @@ def _propose_column_mapping(columns: list[str], df: pd.DataFrame) -> tuple[dict[
         "line_total",
         "order_time",
         "invoice_id",
+        "customer_phone",
         "customer_email",
         "customer_name",
         "unit_cost",
@@ -446,6 +464,7 @@ def _propose_column_mapping(columns: list[str], df: pd.DataFrame) -> tuple[dict[
         "date_dayfirst": date_dayfirst,
         "invoice_id": chosen["invoice_id"],
         "customer_name": chosen["customer_name"],
+        "customer_phone": chosen["customer_phone"],
         "customer_email": chosen["customer_email"],
         "unit_cost": chosen["unit_cost"],
         "channel": chosen["channel"],
@@ -529,6 +548,7 @@ def _prepare_rows(
     dayfirst = bool(mapping.get("date_dayfirst", True))
     inv_id_col = mapping.get("invoice_id")
     cname_col = mapping.get("customer_name")
+    cphone_col = mapping.get("customer_phone")
     cemail_col = mapping.get("customer_email")
     cost_col = mapping.get("unit_cost")
     chan_col = mapping.get("channel")
@@ -547,6 +567,7 @@ def _prepare_rows(
     last_invoice_id: Optional[str] = None
     last_order_time: Optional[datetime] = None
     last_customer_name: Optional[str] = None
+    last_customer_phone: Optional[str] = None
     last_customer_email: Optional[str] = None
     last_channel: Optional[str] = None
 
@@ -663,6 +684,18 @@ def _prepare_rows(
             last_customer_name = str(raw_cname).strip()
         customer_name = str(raw_cname).strip() if raw_cname is not None else last_customer_name
 
+        raw_cphone = _cell(row, cphone_col)
+        if raw_cphone is not None:
+            p_str = str(raw_cphone).strip()
+            if p_str.endswith(".0"):
+                p_str = p_str[:-2]
+            try:
+                p_norm = normalize_phone_number(p_str)
+            except ValueError:
+                p_norm = p_str
+            last_customer_phone = p_norm
+        customer_phone = last_customer_phone if raw_cphone is None else last_customer_phone
+
         raw_cemail = _cell(row, cemail_col)
         if raw_cemail is not None:
             last_customer_email = str(raw_cemail).strip()
@@ -695,8 +728,8 @@ def _prepare_rows(
 
         if invoice_id:
             group_key = f"inv:{invoice_id}"
-        elif (customer_email or customer_name) and (time_col is not None):
-            group_key = f"cust:{(customer_email or customer_name or '').lower()}|{order_dt.isoformat()}"
+        elif (customer_phone or customer_email or customer_name) and (time_col is not None):
+            group_key = f"cust:{(customer_phone or customer_email or customer_name or '').lower()}|{order_dt.isoformat()}"
         else:
             group_key = f"row:{src_row}"
 
@@ -721,6 +754,7 @@ def _prepare_rows(
             "order_time": order_dt,
             "date": order_dt.strftime("%Y-%m-%d"),
             "customer_name": customer_name,
+            "customer_phone": customer_phone,
             "customer_email": customer_email,
             "channel": channel,
             "is_promotion": is_promo,
@@ -789,7 +823,7 @@ def preview_smart_import(
             "quantity": r["quantity"],
             "unit_price": r["unit_price"],
             "line_revenue": r["line_revenue"],
-            "customer": r["customer_name"] or r["customer_email"] or "Guest",
+            "customer": r["customer_name"] or r["customer_phone"] or r["customer_email"] or "Walk-in",
             "channel": r["channel"] or "—",
         }
         if not hide_financials:
@@ -930,6 +964,7 @@ def commit_smart_import(
                 user_id=ws_id,
                 order_id=order_id,
                 customer_name=first["customer_name"],
+                customer_phone=first["customer_phone"],
                 customer_email=first["customer_email"],
                 order_time=first["order_time"],
                 date=first["date"],

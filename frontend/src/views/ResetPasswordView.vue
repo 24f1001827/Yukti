@@ -94,15 +94,21 @@
 
           <label class="f-label">
             <span>Confirm new password</span>
-            <input
-              v-model="confirmPassword"
-              :type="showPw ? 'text' : 'password'"
-              autocomplete="new-password"
-              placeholder="Re-enter new password"
-              required
-              minlength="8"
-              maxlength="128"
-            />
+            <div class="pw-wrap">
+              <input
+                v-model="confirmPassword"
+                :type="showConfirmPw ? 'text' : 'password'"
+                autocomplete="new-password"
+                placeholder="Re-enter new password"
+                required
+                minlength="8"
+                maxlength="128"
+              />
+              <button type="button" class="eye-btn" :aria-label="showConfirmPw ? 'Hide password' : 'Show password'" @click="showConfirmPw = !showConfirmPw">
+                <EyeOff v-if="showConfirmPw" :size="15" />
+                <Eye v-else :size="15" />
+              </button>
+            </div>
           </label>
 
           <button class="f-submit" type="submit" :disabled="loading">
@@ -139,6 +145,7 @@ const maskedEmail = ref('')
 const newPassword = ref('')
 const confirmPassword = ref('')
 const showPw = ref(false)
+const showConfirmPw = ref(false)
 const loading = ref(false)
 const error = ref('')
 

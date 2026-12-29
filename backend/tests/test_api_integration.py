@@ -553,6 +553,79 @@ class APIIntegrationTests(unittest.TestCase):
             self.assertIn("event: done", raw_sse)
             self.assertIn("revenue", raw_sse.lower())
 
+        # 21. Mobile Number Registration, Owner Profile/Password Self-Service, Employee RBAC Block, and Phone-First POS Billing
+        reg_client = TestClient(app)
+        reg_res = reg_client.post(
+            "/auth/register",
+            json={
+                "name": "Bazaar Corner",
+                "email": "bazaar@test.local",
+                "phone": "98765 43210",
+                "password": "InitialOwnerPass123!",
+            },
+        )
+        self.assertEqual(reg_res.status_code, 201)
+        self.assertEqual(reg_res.json()["phone"], "+91 9876543210")
+
+        # Owner updates profile name & mobile number
+        prof_upd = reg_client.put(
+            "/auth/profile",
+            json={"name": "Bazaar Supermart", "phone": "09123456789"},
+        )
+        self.assertEqual(prof_upd.status_code, 200)
+        self.assertEqual(prof_upd.json()["name"], "Bazaar Supermart")
+        self.assertEqual(prof_upd.json()["phone"], "+91 9123456789")
+
+        # Owner password change rejects wrong current_password (400), accepts valid password change
+        bad_pw = reg_client.put(
+            "/auth/password",
+            json={"current_password": "WrongPassword!", "new_password": "NewOwnerPass456!"},
+        )
+        self.assertEqual(bad_pw.status_code, 400)
+        ok_pw = reg_client.put(
+            "/auth/password",
+            json={"current_password": "InitialOwnerPass123!", "new_password": "NewOwnerPass456!"},
+        )
+        self.assertEqual(ok_pw.status_code, 200)
+
+        # Employee is strictly forbidden (403) from editing profile or changing password
+        emp_c = reg_client.post(
+            "/team/employees",
+            json={"name": "Counter Cashier", "email": "cashier@bazaar.local", "password": "CashierPass123!"},
+        )
+        self.assertEqual(emp_c.status_code, 201)
+        cashier_client = TestClient(app)
+        self.assertEqual(
+            cashier_client.post("/auth/login", json={"email": "cashier@bazaar.local", "password": "CashierPass123!"}).status_code,
+            200,
+        )
+        self.assertEqual(cashier_client.put("/auth/profile", json={"name": "Hacked", "phone": "9999988888"}).status_code, 403)
+        self.assertEqual(
+            cashier_client.put("/auth/password", json={"current_password": "CashierPass123!", "new_password": "NewCashierPass456!"}).status_code,
+            403,
+        )
+
+        # POS Billing with Customer Mobile Number (no email required)
+        self.assertEqual(
+            reg_client.post("/products/", json={"product_id": "TEA-100", "product_name": "Assam Gold Tea", "base_price": 120.0, "cost": 75.0}).status_code,
+            200,
+        )
+        pos_order = cashier_client.post(
+            "/orders/",
+            json={
+                "customer_name": "Rajesh Kumar",
+                "customer_phone": "98111 22333",
+                "channel": "in-store",
+                "line_items": [{"product_id": "TEA-100", "quantity": 2, "unit_price": 120.0}],
+            },
+        )
+        self.assertEqual(pos_order.status_code, 200)
+        cust_tab = reg_client.get("/orders/customers")
+        self.assertEqual(cust_tab.status_code, 200)
+        self.assertEqual(len(cust_tab.json()), 1)
+        self.assertEqual(cust_tab.json()[0]["customer_phone"], "+91 9811122333")
+        self.assertEqual(cust_tab.json()[0]["customer_name"], "Rajesh Kumar")
+
 
 if __name__ == "__main__":
     unittest.main()

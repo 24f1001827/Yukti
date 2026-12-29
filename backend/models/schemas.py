@@ -42,8 +42,69 @@ class LoginRequest(BaseModel):
         return email
 
 
+def normalize_phone_number(value: Optional[str]) -> Optional[str]:
+    """Normalize Indian 10-digit and international phone numbers cleanly."""
+    if value is None:
+        return None
+    raw = str(value).strip()
+    if not raw:
+        return None
+    # Strip formatting spaces, hyphens, dots, parentheses
+    cleaned = re.sub(r"[\s\-().]+", "", raw)
+    has_plus = cleaned.startswith("+")
+    digits = cleaned[1:] if has_plus else cleaned
+    if not digits.isdigit():
+        raise ValueError("Enter a valid mobile number (digits only, e.g. 98765 43210)")
+
+    # Handle leading 0 on Indian 10-digit mobile numbers (e.g. 09876543210)
+    if not has_plus and len(digits) == 11 and digits.startswith("0") and digits[1] in "6789":
+        digits = digits[1:]
+
+    # Standard 10-digit Indian mobile number
+    if not has_plus and len(digits) == 10 and digits[0] in "6789":
+        return f"+91 {digits}"
+
+    # 12-digit 91XXXXXXXXXX Indian mobile number
+    if len(digits) == 12 and digits.startswith("91") and digits[2] in "6789":
+        return f"+91 {digits[2:]}"
+
+    if 7 <= len(digits) <= 15:
+        return f"+{digits}" if has_plus else digits
+
+    raise ValueError("Enter a valid 10-digit mobile number (e.g. 98765 43210)")
+
+
 class RegisterRequest(LoginRequest):
     name: str = Field(min_length=2, max_length=100)
+    phone: Optional[str] = Field(default=None, max_length=24)
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, value: Optional[str]) -> Optional[str]:
+        return normalize_phone_number(value)
+
+
+class ProfileUpdateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    phone: Optional[str] = Field(default=None, max_length=24)
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Name must contain at least 2 characters")
+        return cleaned
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, value: Optional[str]) -> Optional[str]:
+        return normalize_phone_number(value)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
 
 
 class AdminCreateUserRequest(RegisterRequest):
