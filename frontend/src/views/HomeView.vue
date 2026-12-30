@@ -109,9 +109,9 @@
             <div class="frame-kpis">
               <div class="fk-cell">
                 <span>Simulated Price</span>
-                <strong class="pi-mono">${{ demoPrice.toFixed(2) }}</strong>
-                <em :class="Math.abs(demoPrice - 34.5) < 1.2 ? 'pos' : ''">
-                  {{ Math.abs(demoPrice - 34.5) < 1.2 ? '★ Optimal sweet spot' : 'Peak at $34.50' }}
+                <strong class="pi-mono">₹{{ demoPrice.toLocaleString('en-IN') }}</strong>
+                <em :class="Math.abs(demoPrice - 860) <= 30 ? 'pos' : ''">
+                  {{ Math.abs(demoPrice - 860) <= 30 ? '★ Optimal sweet spot' : 'Peak at ₹860' }}
                 </em>
               </div>
               <div class="fk-cell">
@@ -121,15 +121,15 @@
               </div>
               <div class="fk-cell">
                 <span>Projected Monthly Rev.</span>
-                <strong class="pi-mono">${{ demoMonthlyRev.toLocaleString('en-US') }}</strong>
+                <strong class="pi-mono">₹{{ demoMonthlyRev.toLocaleString('en-IN') }}</strong>
                 <em :class="demoLift >= 0 ? 'pos' : 'warn'">
-                  {{ demoLift >= 0 ? '+' : '' }}{{ demoLift }}% vs $29 baseline
+                  {{ demoLift >= 0 ? '+' : '' }}{{ demoLift }}% vs ₹725 baseline
                 </em>
               </div>
               <div class="fk-cell">
                 <span>Gross Margin</span>
                 <strong class="pi-mono">{{ demoMargin }}%</strong>
-                <em class="pos">Unit cost $16.00</em>
+                <em class="pos">Unit cost ₹400</em>
               </div>
             </div>
 
@@ -140,19 +140,19 @@
                   <strong>Espresso Beans (1kg)</strong>
                   <span class="pi-sku-pill" style="margin-left: 8px">SKU-104</span>
                 </div>
-                <span class="pi-mono sim-limits">Safe Limits: $26.00 – $42.00</span>
+                <span class="pi-mono sim-limits">Safe Limits: ₹650 – ₹1,050</span>
               </div>
               <input
                 v-model.number="demoPrice"
                 type="range"
-                min="26"
-                max="42"
-                step="0.5"
+                min="650"
+                max="1050"
+                step="10"
                 class="sim-slider"
                 aria-label="Simulate product price"
               />
               <div class="sim-ticks pi-mono">
-                <span>$26</span><span>$30</span><span class="peak">$34.50 (Optimal)</span><span>$38</span><span>$42</span>
+                <span>₹650</span><span>₹750</span><span class="peak">₹860 (Optimal)</span><span>₹950</span><span>₹1,050</span>
               </div>
             </div>
 
@@ -200,11 +200,11 @@
                 <div class="fc-chat">
                   <div class="fc-msg user">Why did revenue jump last month?</div>
                   <div class="fc-msg bot">
-                    Revenue rose <strong>+14.2%</strong> (+$6,080), driven by higher volume on
+                    Revenue rose <strong>+14.2%</strong> (+₹1,52,000), driven by higher volume on
                     <strong>Espresso Beans</strong> and your Option B price experiment.
                   </div>
                   <div class="fc-approve">
-                    <span>Apply ${{ demoPrice.toFixed(2) }} to Espresso Beans?</span>
+                    <span>Apply ₹{{ demoPrice.toLocaleString('en-IN') }} to Espresso Beans?</span>
                     <span class="fc-approve-btn" @click="router.push({ name: 'login' })">Approve →</span>
                   </div>
                 </div>
@@ -294,26 +294,26 @@ import { useUiStore } from '@/stores/ui'
 const router = useRouter()
 const uiStore = useUiStore()
 
-const demoPrice = ref(34.5)
+const demoPrice = ref(860)
 
 const demoUnits = computed(() => {
-  const diff = demoPrice.value - 26
+  const diff = (demoPrice.value - 650) / 25
   return Math.max(18, Math.round(68 - diff * 2.35))
 })
 
 const demoMonthlyRev = computed(() => Math.round(demoPrice.value * demoUnits.value * 30))
 
-const baselineRev = Math.round(29 * Math.round(68 - (29 - 26) * 2.35) * 30)
+const baselineRev = Math.round(725 * Math.round(68 - ((725 - 650) / 25) * 2.35) * 30)
 const demoLift = computed(() => (((demoMonthlyRev.value - baselineRev) / baselineRev) * 100).toFixed(1))
-const demoMargin = computed(() => Math.round(((demoPrice.value - 16) / demoPrice.value) * 100))
+const demoMargin = computed(() => Math.round(((demoPrice.value - 400) / demoPrice.value) * 100))
 
 const markerX = computed(() => {
-  const ratio = (demoPrice.value - 26) / (42 - 26)
+  const ratio = (demoPrice.value - 650) / (1050 - 650)
   return Math.round(16 + ratio * (384 - 16))
 })
 
 const markerY = computed(() => {
-  const norm = (demoPrice.value - 34.5) / 8.5
+  const norm = (demoPrice.value - 860) / 212.5
   return Math.round(18 + norm * norm * 74)
 })
 

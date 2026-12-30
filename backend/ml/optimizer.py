@@ -218,7 +218,7 @@ def _compute_inventory_metrics(
             if best_feasible["price"] > base_optimal["price"]:
                 adjusted_price = best_feasible["price"]
                 price_action_note = (
-                    f"Raise price to ${adjusted_price} to slow demand until replenishment arrives ({lead_time}d lead time)."
+                    f"Raise price to ₹{adjusted_price} to slow demand until replenishment arrives ({lead_time}d lead time)."
                 )
     elif status == "overstock":
         # Prefer slightly higher-volume point within 90% of peak objective to accelerate sell-through
@@ -232,7 +232,7 @@ def _compute_inventory_metrics(
             if best_markdown["price"] < base_optimal["price"]:
                 adjusted_price = best_markdown["price"]
                 price_action_note = (
-                    f"Overstock detected ({days_of_cover}d cover). Markdown to ${adjusted_price} clears excess stock while preserving >=90% objective."
+                    f"Overstock detected ({days_of_cover}d cover). Markdown to ₹{adjusted_price} clears excess stock while preserving >=90% objective."
                 )
 
     return {

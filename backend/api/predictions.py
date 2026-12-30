@@ -109,7 +109,7 @@ def confirm_chat_action(
         from core.observability import telemetry
 
         telemetry.record_ai_proposal_confirmed()
-        return {"status": "applied", "message": f"Updated {product_id} base price to ${product.base_price}"}
+        return {"status": "applied", "message": f"Updated {product_id} base price to ₹{product.base_price}"}
 
     if payload.action_type == "create_ab_test":
         from api.ab_tests import ABTestCreate, create_ab_test

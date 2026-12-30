@@ -77,15 +77,15 @@
                   <span v-if="test.active_variant === 'A' && test.status === 'running'" class="live-chip">LIVE</span>
                   <span v-if="test.winner === 'A'" class="win-chip">WINNER</span>
                 </div>
-                <div class="opt-price pi-mono">${{ test.variant_a.price }}</div>
+                <div class="opt-price pi-mono">₹{{ test.variant_a.price }}</div>
                 <div class="rev-bar-track">
                   <div class="rev-bar-fill a" :style="{ width: `${barShare(test, 'A')}%` }"></div>
                 </div>
                 <div class="opt-stats pi-tabular">
                   <div><span>Orders</span><strong>{{ test.variant_a.orders }} ({{ test.variant_a.days_observed }}d)</strong></div>
                   <div><span>Units</span><strong>{{ test.variant_a.units_sold }}</strong></div>
-                  <div><span>Revenue</span><strong>${{ test.variant_a.total_revenue }}</strong></div>
-                  <div><span>Avg / day</span><strong>${{ test.variant_a.avg_daily_revenue }}</strong></div>
+                  <div><span>Revenue</span><strong>₹{{ Number(test.variant_a.total_revenue || 0).toLocaleString('en-IN') }}</strong></div>
+                  <div><span>Avg / day</span><strong>₹{{ Number(test.variant_a.avg_daily_revenue || 0).toLocaleString('en-IN') }}</strong></div>
                 </div>
               </div>
 
@@ -96,15 +96,15 @@
                   <span v-if="test.active_variant === 'B' && test.status === 'running'" class="live-chip">LIVE</span>
                   <span v-if="test.winner === 'B'" class="win-chip">WINNER</span>
                 </div>
-                <div class="opt-price pi-mono">${{ test.variant_b.price }}</div>
+                <div class="opt-price pi-mono">₹{{ test.variant_b.price }}</div>
                 <div class="rev-bar-track">
                   <div class="rev-bar-fill b" :style="{ width: `${barShare(test, 'B')}%` }"></div>
                 </div>
                 <div class="opt-stats pi-tabular">
                   <div><span>Orders</span><strong>{{ test.variant_b.orders }} ({{ test.variant_b.days_observed }}d)</strong></div>
                   <div><span>Units</span><strong>{{ test.variant_b.units_sold }}</strong></div>
-                  <div><span>Revenue</span><strong>${{ test.variant_b.total_revenue }}</strong></div>
-                  <div><span>Avg / day</span><strong>${{ test.variant_b.avg_daily_revenue }}</strong></div>
+                  <div><span>Revenue</span><strong>₹{{ Number(test.variant_b.total_revenue || 0).toLocaleString('en-IN') }}</strong></div>
+                  <div><span>Avg / day</span><strong>₹{{ Number(test.variant_b.avg_daily_revenue || 0).toLocaleString('en-IN') }}</strong></div>
                 </div>
               </div>
 
@@ -147,10 +147,10 @@
           />
         </n-form-item>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
-          <n-form-item label="Option A Price ($)" show-require-mark>
+          <n-form-item label="Option A Price (₹)" show-require-mark>
             <n-input-number v-model:value="form.variant_a_price" :min="0.01" style="width: 100%" />
           </n-form-item>
-          <n-form-item label="Option B Price ($)" show-require-mark>
+          <n-form-item label="Option B Price (₹)" show-require-mark>
             <n-input-number v-model:value="form.variant_b_price" :min="0.01" style="width: 100%" />
           </n-form-item>
         </div>
@@ -222,7 +222,7 @@ const form = ref({
 const tests = computed(() => abStore.tests)
 const productOptions = computed(() =>
   productsStore.products.map((p) => ({
-    label: `${p.product_name} (${p.product_id}) — $${p.base_price ?? '—'}`,
+    label: `${p.product_name} (${p.product_id}) — ₹${p.base_price ?? '—'}`,
     value: p.product_id,
   }))
 )

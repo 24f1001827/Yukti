@@ -147,15 +147,15 @@
         <div v-if="simResult" class="outcome-grid" :class="{ 'three-cols': authStore.isEmployee }">
           <div class="outcome-box highlight">
             <span class="out-label">Projected {{ simResult.horizon_days }}d Revenue</span>
-            <strong class="out-val pi-mono">${{ fmtMoney(simResult.scenario.revenue) }}</strong>
+            <strong class="out-val pi-mono">₹{{ fmtMoney(simResult.scenario.revenue) }}</strong>
             <span class="out-delta pi-mono" :class="deltaClass(simResult.deltas.revenue_delta)">
-              {{ fmtSignedMoney(simResult.deltas.revenue_delta) }} ({{ fmtSignedPct(simResult.deltas.revenue_pct) }}) vs ${{ fmtMoney(simResult.baseline.revenue) }}
+              {{ fmtSignedMoney(simResult.deltas.revenue_delta) }} ({{ fmtSignedPct(simResult.deltas.revenue_pct) }}) vs ₹{{ fmtMoney(simResult.baseline.revenue) }}
             </span>
           </div>
 
           <div v-if="!authStore.isEmployee && simResult.scenario.profit != null" class="outcome-box">
             <span class="out-label">Projected {{ simResult.horizon_days }}d Net Profit</span>
-            <strong class="out-val pi-mono">${{ fmtMoney(simResult.scenario.profit) }}</strong>
+            <strong class="out-val pi-mono">₹{{ fmtMoney(simResult.scenario.profit) }}</strong>
             <span class="out-delta pi-mono" :class="deltaClass(simResult.deltas.profit_delta)">
               {{ fmtSignedMoney(simResult.deltas.profit_delta) }} ({{ simResult.scenario.margin_pct }}% margin, {{ fmtSignedPts(simResult.deltas.margin_pts_delta) }})
             </span>
@@ -163,7 +163,7 @@
 
           <div class="outcome-box">
             <span class="out-label">Projected Unit Volume</span>
-            <strong class="out-val pi-tabular">{{ Math.round(simResult.scenario.units).toLocaleString('en-US') }} units</strong>
+            <strong class="out-val pi-tabular">{{ Math.round(simResult.scenario.units).toLocaleString('en-IN') }} units</strong>
             <span class="out-delta pi-mono" :class="deltaClass(simResult.deltas.units_delta)">
               {{ simResult.deltas.units_delta >= 0 ? '+' : '' }}{{ Math.round(simResult.deltas.units_delta) }} units ({{ fmtSignedPct(simResult.deltas.units_pct) }})
             </span>
@@ -215,7 +215,7 @@
                 </div>
                 <div class="col-right">
                   <span class="risk-pill pi-mono">Order +{{ col.recommended_order_qty }} u</span>
-                  <small class="pi-mono">${{ fmtMoney(col.revenue_at_risk) }} at risk</small>
+                  <small class="pi-mono">₹{{ fmtMoney(col.revenue_at_risk) }} at risk</small>
                 </div>
               </div>
             </div>
@@ -351,12 +351,12 @@ const categoryOptions = computed(() => {
 })
 
 function fmtMoney(v) {
-  return Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })
+  return Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })
 }
 
 function fmtSignedMoney(v) {
   const n = Number(v || 0)
-  return `${n >= 0 ? '+' : '-'}$${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 0 })}`
+  return `${n >= 0 ? '+' : '-'}₹${Math.abs(n).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
 }
 
 function fmtSignedPct(v) {
@@ -450,7 +450,7 @@ const scenarioChartOption = computed(() => {
     },
     yAxis: {
       type: 'value',
-      axisLabel: { formatter: (v) => `$${Number(v).toLocaleString()}` },
+      axisLabel: { formatter: (v) => `₹${Number(v).toLocaleString('en-IN')}` },
     },
     series: [
       {
@@ -485,7 +485,7 @@ const skuColumns = computed(() => {
       title: 'Price Move',
       key: 'price',
       render: (r) => h('div', { style: 'display:flex;align-items:center;gap:6px' }, [
-        h('span', { class: 'pi-mono' }, `$${r.baseline_price} → $${r.simulated_price}`),
+        h('span', { class: 'pi-mono' }, `₹${r.baseline_price} → ₹${r.simulated_price}`),
         r.limit_warning ? h(NTag, { type: 'warning', size: 'tiny' }, { default: () => r.limit_warning }) : null,
       ]),
     },
@@ -500,7 +500,7 @@ const skuColumns = computed(() => {
       render: (r) => h(
         'strong',
         { class: 'pi-mono', style: `color:${r.revenue_delta >= 0 ? 'var(--brand)' : 'var(--danger)'}` },
-        `${r.revenue_delta >= 0 ? '+' : '-'}$${Math.abs(r.revenue_delta).toFixed(0)}`
+        `${r.revenue_delta >= 0 ? '+' : '-'}₹${Math.abs(r.revenue_delta).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
       ),
     },
   ]
@@ -512,7 +512,7 @@ const skuColumns = computed(() => {
       render: (r) => h(
         'span',
         { class: 'pi-mono', style: `color:${(r.profit_delta || 0) >= 0 ? 'var(--brand)' : 'var(--danger)'}` },
-        r.profit_delta != null ? `${r.profit_delta >= 0 ? '+' : '-'}$${Math.abs(r.profit_delta).toFixed(0)}` : '—'
+        r.profit_delta != null ? `${r.profit_delta >= 0 ? '+' : '-'}₹${Math.abs(r.profit_delta).toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'
       ),
     })
   }
@@ -552,7 +552,7 @@ const customerColumns = computed(() => [
   {
     title: 'Total Spend',
     key: 'total_spent',
-    render: (r) => h('strong', { class: 'pi-mono' }, `$${Number(r.total_spent).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`),
+    render: (r) => h('strong', { class: 'pi-mono' }, `₹${Number(r.total_spent).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`),
   },
   {
     title: 'Usual Cycle',
@@ -589,7 +589,7 @@ const customerColumns = computed(() => [
           quaternary: true,
           onClick: () =>
             uiStore.openAdvisor(
-              `Review customer ${r.customer_name} (${r.orders_count} orders, $${r.total_spent} spent, last order ${r.last_order}) and suggest a retention offer.`
+              `Review customer ${r.customer_name} (${r.orders_count} orders, ₹${r.total_spent} spent, last order ${r.last_order}) and suggest a retention offer.`
             ),
         },
         { default: () => 'Ask Yukti' }

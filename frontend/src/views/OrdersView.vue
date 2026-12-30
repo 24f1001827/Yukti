@@ -291,12 +291,12 @@
           <div class="verify-strip">
             <div class="verify-stat">
               <span>Orders to Import</span>
-              <strong class="pi-tabular">{{ importPreview.summary.estimated_orders.toLocaleString('en-US') }}</strong>
-              <small>{{ importPreview.summary.valid_line_items.toLocaleString('en-US') }} line items · {{ importPreview.summary.estimated_units.toLocaleString('en-US') }} units</small>
+              <strong class="pi-tabular">{{ importPreview.summary.estimated_orders.toLocaleString('en-IN') }}</strong>
+              <small>{{ importPreview.summary.valid_line_items.toLocaleString('en-IN') }} line items · {{ importPreview.summary.estimated_units.toLocaleString('en-IN') }} units</small>
             </div>
             <div class="verify-stat highlight">
               <span>Computed Total Revenue</span>
-              <strong class="pi-mono">${{ Number(importPreview.summary.estimated_revenue || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</strong>
+              <strong class="pi-mono">₹{{ Number(importPreview.summary.estimated_revenue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</strong>
               <small v-if="importPreview.summary.date_range">{{ importPreview.summary.date_range.start }} → {{ importPreview.summary.date_range.end }}</small>
               <small v-else>Verify this matches your sheet total</small>
             </div>
@@ -474,8 +474,8 @@
         <div class="line-item-head">
           <span style="flex: 2">Product <span class="pi-req" aria-hidden="true">*</span></span>
           <span style="width: 82px">Qty <span class="pi-req" aria-hidden="true">*</span></span>
-          <span style="width: 110px">Unit Price ($) <span class="pi-req" aria-hidden="true">*</span></span>
-          <span v-if="!authStore.isEmployee" style="width: 110px">Unit Cost ($)</span>
+          <span style="width: 110px">Unit Price (₹) <span class="pi-req" aria-hidden="true">*</span></span>
+          <span v-if="!authStore.isEmployee" style="width: 110px">Unit Cost (₹)</span>
           <span style="width: 92px">Stock</span>
           <span style="width: 34px"></span>
         </div>
@@ -498,8 +498,8 @@
         <n-button dashed block style="margin-top: 10px" @click="addItem">+ Add Line Item</n-button>
 
         <div class="order-totals pi-mono">
-          <span>Subtotal: <strong>${{ orderTotal.toFixed(2) }}</strong></span>
-          <span v-if="!authStore.isEmployee" style="margin-left: 20px">Est. Profit: <strong>${{ orderProfit.toFixed(2) }}</strong></span>
+          <span>Subtotal: <strong>₹{{ orderTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</strong></span>
+          <span v-if="!authStore.isEmployee" style="margin-left: 20px">Est. Profit: <strong>₹{{ orderProfit.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</strong></span>
         </div>
 
         <n-alert v-if="orderError" type="error" style="margin-top: 12px">{{ orderError }}</n-alert>
@@ -521,9 +521,9 @@
           <n-descriptions-item label="Email">{{ selectedOrder.customer_email || '—' }}</n-descriptions-item>
           <n-descriptions-item label="Channel">{{ selectedOrder.channel || '—' }}</n-descriptions-item>
           <n-descriptions-item label="Date">{{ new Date(selectedOrder.order_time).toLocaleString() }}</n-descriptions-item>
-          <n-descriptions-item label="Revenue">${{ selectedOrder.total_revenue?.toFixed(2) }}</n-descriptions-item>
+          <n-descriptions-item label="Revenue">₹{{ Number(selectedOrder.total_revenue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</n-descriptions-item>
           <n-descriptions-item v-if="!authStore.isEmployee" label="Profit" :span="2">
-            {{ selectedOrder.total_profit != null ? `$${selectedOrder.total_profit.toFixed(2)}` : '—' }}
+            {{ selectedOrder.total_profit != null ? `₹${Number(selectedOrder.total_profit).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—' }}
           </n-descriptions-item>
         </n-descriptions>
         <n-divider>Items</n-divider>
@@ -531,8 +531,8 @@
           :columns="[
             { title: 'SKU', key: 'product_id', render: (r) => h('span', { class: 'pi-sku-pill' }, r.product_id) },
             { title: 'Qty', key: 'quantity' },
-            { title: 'Unit Price', key: 'unit_price', render: (r) => h('span', { class: 'pi-mono' }, `$${r.unit_price}`) },
-            { title: 'Line Total', key: 'total', render: (r) => h('strong', { class: 'pi-mono' }, `$${(r.quantity * r.unit_price).toFixed(2)}`) },
+            { title: 'Unit Price', key: 'unit_price', render: (r) => h('span', { class: 'pi-mono' }, `₹${r.unit_price}`) },
+            { title: 'Line Total', key: 'total', render: (r) => h('strong', { class: 'pi-mono' }, `₹${(r.quantity * r.unit_price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`) },
           ]"
           :data="selectedOrder.items"
           :bordered="false"
@@ -650,8 +650,8 @@ const previewColumns = computed(() => {
     },
     { title: 'Product', key: 'product_name' },
     { title: 'Qty', key: 'quantity', width: 68, render: (r) => h('span', { class: 'pi-tabular' }, r.quantity) },
-    { title: 'Unit Price', key: 'unit_price', render: (r) => h('span', { class: 'pi-mono' }, `$${Number(r.unit_price).toFixed(2)}`) },
-    { title: 'Line Revenue', key: 'line_revenue', render: (r) => h('strong', { class: 'pi-mono' }, `$${Number(r.line_revenue).toFixed(2)}`) },
+    { title: 'Unit Price', key: 'unit_price', render: (r) => h('span', { class: 'pi-mono' }, `₹${Number(r.unit_price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`) },
+    { title: 'Line Revenue', key: 'line_revenue', render: (r) => h('strong', { class: 'pi-mono' }, `₹${Number(r.line_revenue).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`) },
     { title: 'Customer', key: 'customer' },
   ]
   return cols
@@ -731,7 +731,7 @@ async function confirmSmartImport() {
     })
     const createdNote = res.products_created > 0 ? ` · ${res.products_created} new SKU(s) added` : ''
     toast.success(
-      `Imported ${res.orders_created} order(s) ($${Number(res.imported_revenue || 0).toLocaleString('en-US')})${createdNote}`
+      `Imported ${res.orders_created} order(s) (₹${Number(res.imported_revenue || 0).toLocaleString('en-IN')})${createdNote}`
     )
     orders.value = await ordersStore.fetchOrders()
     summary.value = await ordersStore.fetchSummary()
@@ -773,13 +773,13 @@ const kpiItems = computed(() => {
   const totalOrders = s?.total_orders ?? 0
   const rev = s?.total_revenue ?? 0
   const items = [
-    { label: 'Total Orders', value: totalOrders.toLocaleString('en-US'), sub: `${s?.total_line_items ?? 0} line items` },
-    { label: 'Total Revenue', value: `$${Number(rev).toLocaleString('en-US', { maximumFractionDigits: 0 })}`, sub: totalOrders ? `Avg. $${(rev / totalOrders).toFixed(2)} / order` : 'No orders yet' },
+    { label: 'Total Orders', value: totalOrders.toLocaleString('en-IN'), sub: `${s?.total_line_items ?? 0} line items` },
+    { label: 'Total Revenue', value: `₹${Number(rev).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, sub: totalOrders ? `Avg. ₹${(rev / totalOrders).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / order` : 'No orders yet' },
   ]
   if (!authStore.isEmployee && s?.total_profit != null) {
     items.push({
       label: 'Total Profit',
-      value: `$${Number(s.total_profit).toLocaleString('en-US', { maximumFractionDigits: 0 })}`,
+      value: `₹${Number(s.total_profit).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`,
       tone: 'pos',
       sub: 'Net of unit cost',
     })
@@ -802,7 +802,7 @@ const salesChartOption = computed(() => {
   const showProfit = !authStore.isEmployee && aggregated.value.some((d) => d.profit != null)
   const series = [
     {
-      name: 'Revenue ($)',
+      name: 'Revenue (₹)',
       type: 'bar',
       barMaxWidth: 28,
       data: aggregated.value.map((d) => Number(d.revenue || 0)),
@@ -811,7 +811,7 @@ const salesChartOption = computed(() => {
   ]
   if (showProfit) {
     series.push({
-      name: 'Net Profit ($)',
+      name: 'Net Profit (₹)',
       type: 'bar',
       barMaxWidth: 28,
       data: aggregated.value.map((d) => Number(d.profit || 0)),
@@ -826,7 +826,7 @@ const salesChartOption = computed(() => {
     },
     yAxis: {
       type: 'value',
-      axisLabel: { formatter: (v) => `$${Number(v).toLocaleString()}` },
+      axisLabel: { formatter: (v) => `₹${Number(v).toLocaleString('en-IN')}` },
     },
     series,
   }
@@ -878,13 +878,13 @@ const orderColumns = computed(() => {
       },
     },
     { title: 'Items', key: 'items', render: (r) => `${r.items?.length || 0} item(s)` },
-    { title: 'Revenue', key: 'total_revenue', render: (r) => h('strong', { class: 'pi-mono' }, `$${(r.total_revenue ?? 0).toFixed(2)}`) },
+    { title: 'Revenue', key: 'total_revenue', render: (r) => h('strong', { class: 'pi-mono' }, `₹${Number(r.total_revenue ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`) },
   ]
   if (!authStore.isEmployee) {
     cols.push({
       title: 'Profit',
       key: 'total_profit',
-      render: (r) => h('span', { class: 'pi-mono' }, r.total_profit != null ? `$${r.total_profit.toFixed(2)}` : '—'),
+      render: (r) => h('span', { class: 'pi-mono' }, r.total_profit != null ? `₹${Number(r.total_profit).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'),
     })
   }
   cols.push({ title: 'Channel', key: 'channel', render: (r) => r.channel || '—' })
@@ -909,16 +909,16 @@ const productColumns = computed(() => {
   const cols = [
     { title: 'SKU', key: 'product_id', render: (r) => h('span', { class: 'pi-sku-pill' }, r.product_id) },
     { title: 'Units Sold', key: 'total_quantity', render: (r) => h('span', { class: 'pi-tabular' }, r.total_quantity) },
-    { title: 'Revenue', key: 'total_revenue', render: (r) => h('strong', { class: 'pi-mono' }, `$${(r.total_revenue ?? 0).toFixed(2)}`) },
+    { title: 'Revenue', key: 'total_revenue', render: (r) => h('strong', { class: 'pi-mono' }, `₹${Number(r.total_revenue ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`) },
   ]
   if (!authStore.isEmployee) {
     cols.push({
       title: 'Profit',
       key: 'total_profit',
-      render: (r) => h('span', { class: 'pi-mono' }, r.total_profit != null ? `$${r.total_profit.toFixed(2)}` : '—'),
+      render: (r) => h('span', { class: 'pi-mono' }, r.total_profit != null ? `₹${Number(r.total_profit).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'),
     })
   }
-  cols.push({ title: 'Avg. Price', key: 'avg_price', render: (r) => h('span', { class: 'pi-mono' }, `$${(r.avg_price ?? 0).toFixed(2)}`) })
+  cols.push({ title: 'Avg. Price', key: 'avg_price', render: (r) => h('span', { class: 'pi-mono' }, `₹${Number(r.avg_price ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`) })
   cols.push({ title: 'Orders', key: 'orders' })
   return cols
 })
@@ -936,7 +936,7 @@ const customerColumns = [
     render: (r) => h('span', { class: 'pi-mono', style: 'font-size:12px;color:var(--ink-2)' }, r.customer_email || '—'),
   },
   { title: 'Orders', key: 'total_orders' },
-  { title: 'Total Spent', key: 'total_spent', render: (r) => h('strong', { class: 'pi-mono' }, `$${(r.total_spent ?? 0).toFixed(2)}`) },
+  { title: 'Total Spent', key: 'total_spent', render: (r) => h('strong', { class: 'pi-mono' }, `₹${Number(r.total_spent ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`) },
   { title: 'First Order', key: 'first_order', render: (r) => h('span', { class: 'pi-mono' }, r.first_order) },
   { title: 'Last Order', key: 'last_order', render: (r) => h('span', { class: 'pi-mono' }, r.last_order) },
 ]

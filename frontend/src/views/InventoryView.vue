@@ -213,8 +213,8 @@ const columns = computed(() => [
       if (r.inventory_adjusted_price == null) return '—'
       const changed = r.base_optimal_price != null && r.inventory_adjusted_price !== r.base_optimal_price
       return h('div', { title: r.price_action_note || '' }, [
-        h('strong', { class: 'pi-mono' }, `$${r.inventory_adjusted_price}`),
-        changed ? h('div', { style: 'font-size:11px;color:var(--warn)' }, `Standard: $${r.base_optimal_price}`) : null,
+        h('strong', { class: 'pi-mono' }, `₹${r.inventory_adjusted_price}`),
+        changed ? h('div', { style: 'font-size:11px;color:var(--warn)' }, `Standard: ₹${r.base_optimal_price}`) : null,
       ])
     },
   },
@@ -268,7 +268,7 @@ async function submitRestock() {
 async function applyPrice(row) {
   try {
     await productsStore.applyRecommendedPrice(row.product_id, row.inventory_adjusted_price)
-    toast.success(`Updated ${row.product_name} price to $${row.inventory_adjusted_price}`)
+    toast.success(`Updated ${row.product_name} price to ₹${row.inventory_adjusted_price}`)
     await loadInventory()
   } catch (err) {
     toast.error(err.response?.data?.detail || 'Failed to apply price')

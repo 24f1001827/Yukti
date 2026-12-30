@@ -130,9 +130,9 @@ def create_chat_agent_bundle(
     forecast_section = (
         f"""PORTFOLIO FORECAST SUMMARY:
 - Optimization goal: Maximize {predictions.get('optimization_objective', 'revenue')}
-- Recommended average price: ${predictions.get('optimal_price')}
+- Recommended average price: ₹{predictions.get('optimal_price')}
 - Projected daily volume: {predictions.get('predicted_demand')} units
-- Projected daily revenue: ${predictions.get('expected_revenue')}
+- Projected daily revenue: ₹{predictions.get('expected_revenue')}
 - Per-product recommendations:
 {json.dumps(compact_products, indent=2)}"""
         if has_forecast
@@ -154,9 +154,10 @@ WORKSPACE DATA CONTEXT:
 
 Communication & Tool Guidelines:
 - Speak in clear, executive business English. NEVER use technical ML or statistics jargon such as z-score, p-value, R2, RMSE, MAE, EOQ, TimeSeriesSplit, AutoML, or KS-test; translate metrics into plain business terms like "fit score", "typical daily margin", "unusual sales surge", "recommended order size", and "stock runway".
+- Always format all monetary amounts in Indian Rupees using `₹` (INR), never `$`.
 - Format responses cleanly in GitHub-Flavored Markdown so they are effortless to scan:
   * Start with a concise 1-2 sentence direct answer (use a `> **Key Takeaway:** ...` callout when summarizing an important business insight).
-  * Bold key currency, percentage, and unit figures (e.g. **$112,876**, **+18.4%**, **18 units**) and wrap SKU codes in inline backticks (e.g. `COF-MLB-1K`).
+  * Bold key currency, percentage, and unit figures (e.g. **₹1,12,876**, **+18.4%**, **18 units**) and wrap SKU codes in inline backticks (e.g. `COF-MLB-1K`).
   * Use compact Markdown tables when comparing 3 or more products, customers, or time periods, and short bullet lists for recommended next steps—avoid long walls of unformatted text.
 - If the user refers to a product by name (e.g. "Espresso Beans"), call `find_product` first to resolve its `product_id`.
 - For sales totals, trends, or top/bottom products, use `get_sales`.
@@ -320,10 +321,10 @@ Communication & Tool Guidelines:
             if prod:
                 if prod.min_price is not None and clamped_price < prod.min_price:
                     clamped_price = prod.min_price
-                    limit_note = f"Clamped to minimum price limit ${prod.min_price}"
+                    limit_note = f"Clamped to minimum price limit ₹{prod.min_price}"
                 if prod.max_price is not None and clamped_price > prod.max_price:
                     clamped_price = prod.max_price
-                    limit_note = f"Clamped to maximum price limit ${prod.max_price}"
+                    limit_note = f"Clamped to maximum price limit ₹{prod.max_price}"
 
             if not curve:
                 if prod and prod.base_price and prod.base_price > 0:
@@ -565,11 +566,11 @@ Communication & Tool Guidelines:
             return json.dumps({"error": "params_json must be valid JSON"})
 
         if action_type == "apply_price":
-            summary = f"Set base price of {params.get('product_id')} to ${params.get('price')}"
+            summary = f"Set base price of {params.get('product_id')} to ₹{params.get('price')}"
         elif action_type == "create_ab_test":
             summary = (
                 f"Start price experiment '{params.get('name')}' on {params.get('product_id')}: "
-                f"Option A ${params.get('variant_a_price')} vs Option B ${params.get('variant_b_price')}"
+                f"Option A ₹{params.get('variant_a_price')} vs Option B ₹{params.get('variant_b_price')}"
             )
         else:
             summary = f"Add calendar event on {params.get('date')}: {params.get('note') or 'Special day'}"
@@ -673,12 +674,12 @@ Communication & Tool Guidelines:
             top_env = json.loads(get_sales_tool.invoke({"group_by": "product", "limit": 3}))
             s = summary_env.get("data", {})
             top_rows = top_env.get("data", {}).get("rows", [])
-            top_str = ", ".join(f"{t['label']} (${t['revenue']:,.2f})" for t in top_rows) if top_rows else "none recorded yet"
-            profit_part = "" if is_restricted else f"${s.get('profit', 0):,.2f} net profit ({s.get('margin_pct', 0)}% margin), "
+            top_str = ", ".join(f"{t['label']} (₹{t['revenue']:,.2f})" for t in top_rows) if top_rows else "none recorded yet"
+            profit_part = "" if is_restricted else f"₹{s.get('profit', 0):,.2f} net profit ({s.get('margin_pct', 0)}% margin), "
             text = (
                 f"Across {s.get('orders', 0)} orders ({s.get('units_sold', 0)} units sold), "
-                f"total revenue is ${s.get('revenue', 0):,.2f}, {profit_part}"
-                f"with an average order value of ${s.get('avg_order_value', 0):,.2f}. "
+                f"total revenue is ₹{s.get('revenue', 0):,.2f}, {profit_part}"
+                f"with an average order value of ₹{s.get('avg_order_value', 0):,.2f}. "
                 f"Top products by revenue: {top_str}."
             )
             return {"response": text, "proposals": [], "charts": []}
@@ -687,9 +688,9 @@ Communication & Tool Guidelines:
             top_driver = next(iter(feature_importance), "price") if feature_importance else "price"
             return {
                 "response": (
-                    f"Direct workspace summary: expected daily revenue is ${predictions.get('expected_revenue')} "
+                    f"Direct workspace summary: expected daily revenue is ₹{predictions.get('expected_revenue')} "
                     f"across {predictions.get('predicted_demand')} projected daily units at a recommended average price of "
-                    f"${predictions.get('optimal_price')}, with '{top_driver}' as the strongest demand factor."
+                    f"₹{predictions.get('optimal_price')}, with '{top_driver}' as the strongest demand factor."
                 ),
                 "proposals": [],
                 "charts": [],
@@ -700,7 +701,7 @@ Communication & Tool Guidelines:
         return {
             "response": (
                 f"Workspace overview: {data_ctx['total_products']} catalog products and {s.get('orders', 0)} recorded orders "
-                f"totaling ${s.get('revenue', 0):,.2f} in revenue. Ask me about top products, stock runway, or repeat buyers!"
+                f"totaling ₹{s.get('revenue', 0):,.2f} in revenue. Ask me about top products, stock runway, or repeat buyers!"
             ),
             "proposals": [],
             "charts": [],

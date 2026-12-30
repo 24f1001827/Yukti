@@ -483,8 +483,8 @@ const kpiItems = computed(() => {
     },
     {
       label: 'Platform Volume',
-      value: `$${Number(k.platform_gmv || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })}`,
-      sub: `${k.total_orders.toLocaleString('en-US')} orders · ${k.total_skus} SKUs`,
+      value: `₹${Number(k.platform_gmv || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`,
+      sub: `${k.total_orders.toLocaleString('en-IN')} orders · ${k.total_skus} SKUs`,
     },
     {
       label: 'Forecast Runs (24h)',
@@ -559,7 +559,7 @@ const workspaceColumns = computed(() => [
     key: 'orders',
     render: (r) =>
       h('div', { style: 'display:flex;flex-direction:column;gap:1px' }, [
-        h('strong', { class: 'pi-mono' }, `$${Number(r.gross_revenue || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })}`),
+        h('strong', { class: 'pi-mono' }, `₹${Number(r.gross_revenue || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`),
         h('span', { style: 'font-size:11px;color:var(--ink-3)' }, `${r.order_count} orders`),
       ]),
   },

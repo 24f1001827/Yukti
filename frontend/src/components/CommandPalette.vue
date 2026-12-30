@@ -177,7 +177,7 @@ const allItems = computed(() => {
     items.push({
       id: `sku-${p.product_id}`,
       title: `${p.product_name} (${p.product_id})`,
-      sub: `$${p.base_price ?? '—'} · ${p.stock_on_hand ?? 0} in stock`,
+      sub: `₹${p.base_price ?? '—'} · ${p.stock_on_hand ?? 0} in stock`,
       group: 'Product',
       icon: Package,
       run: () => router.push('/products'),

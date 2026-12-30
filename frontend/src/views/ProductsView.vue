@@ -83,19 +83,19 @@
           <n-form-item-gi label="Category">
             <n-input v-model:value="form.category" placeholder="e.g. Coffee" />
           </n-form-item-gi>
-          <n-form-item-gi label="Base Price ($)">
-            <n-input-number v-model:value="form.base_price" :min="0" :step="0.01" placeholder="29.99" style="width: 100%" />
+          <n-form-item-gi label="Base Price (₹)">
+            <n-input-number v-model:value="form.base_price" :min="0" :step="0.01" placeholder="499.00" style="width: 100%" />
           </n-form-item-gi>
-          <n-form-item-gi label="Unit Cost ($)">
-            <n-input-number v-model:value="form.cost" :min="0" :step="0.01" placeholder="15.00" style="width: 100%" />
+          <n-form-item-gi label="Unit Cost (₹)">
+            <n-input-number v-model:value="form.cost" :min="0" :step="0.01" placeholder="250.00" style="width: 100%" />
           </n-form-item-gi>
           <n-form-item-gi label="Stock on Hand">
             <n-input-number v-model:value="form.stock_on_hand" :min="0" placeholder="100" style="width: 100%" />
           </n-form-item-gi>
-          <n-form-item-gi label="Minimum Price Limit ($)">
+          <n-form-item-gi label="Minimum Price Limit (₹)">
             <n-input-number v-model:value="form.min_price" :min="0" :step="0.01" placeholder="Optional floor" style="width: 100%" />
           </n-form-item-gi>
-          <n-form-item-gi label="Maximum Price Limit ($)">
+          <n-form-item-gi label="Maximum Price Limit (₹)">
             <n-input-number v-model:value="form.max_price" :min="0" :step="0.01" placeholder="Optional ceiling" style="width: 100%" />
           </n-form-item-gi>
           <n-form-item-gi label="Supplier Lead Time (days)">
@@ -187,8 +187,8 @@ const kpiItems = computed(() => {
 
   const items = [
     { label: 'Catalog Size', value: `${total} SKUs`, sub: 'Active products' },
-    { label: 'Average Base Price', value: priced.length ? `$${avgPrice.toFixed(2)}` : '—', sub: 'Across priced items' },
-    { label: 'Units on Hand', value: totalUnits.toLocaleString('en-US'), sub: 'Combined stock' },
+    { label: 'Average Base Price', value: priced.length ? `₹${avgPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—', sub: 'Across priced items' },
+    { label: 'Units on Hand', value: totalUnits.toLocaleString('en-IN'), sub: 'Combined stock' },
   ]
 
   if (!authStore.isEmployee) {
@@ -228,20 +228,20 @@ const allColumns = [
   {
     title: 'Base Price',
     key: 'base_price',
-    render: (row) => h('strong', { class: 'pi-mono' }, row.base_price != null ? `$${row.base_price}` : '—'),
+    render: (row) => h('strong', { class: 'pi-mono' }, row.base_price != null ? `₹${Number(row.base_price).toLocaleString('en-IN')}` : '—'),
   },
   {
     title: 'Min / Max Limits',
     key: 'limits',
     render: (row) => {
       if (row.min_price == null && row.max_price == null) return h('span', { style: 'color:var(--ink-4)' }, 'Open')
-      return h('span', { class: 'pi-mono', style: 'font-size:12px;color:var(--ink-2)' }, `$${row.min_price ?? '0'} – $${row.max_price ?? '∞'}`)
+      return h('span', { class: 'pi-mono', style: 'font-size:12px;color:var(--ink-2)' }, `₹${row.min_price ?? '0'} – ₹${row.max_price ?? '∞'}`)
     },
   },
   {
     title: 'Unit Cost',
     key: 'cost',
-    render: (row) => h('span', { class: 'pi-mono' }, row.cost != null ? `$${row.cost}` : '—'),
+    render: (row) => h('span', { class: 'pi-mono' }, row.cost != null ? `₹${Number(row.cost).toLocaleString('en-IN')}` : '—'),
   },
   {
     title: 'Gross Margin',

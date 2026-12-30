@@ -76,7 +76,7 @@
           <div v-if="preview.insights?.length" class="insights-callout pi-surface-pad" style="margin-bottom: 20px">
             <h2 class="pi-section-title" style="margin-bottom: 8px">Executive Takeaways</h2>
             <ul class="highlights-list">
-              <li v-for="(ins, idx) in preview.insights" :key="idx">{{ ins.replace(/₹/g, '$') }}</li>
+              <li v-for="(ins, idx) in preview.insights" :key="idx">{{ ins }}</li>
             </ul>
           </div>
 
@@ -96,7 +96,7 @@
                 <tbody>
                   <tr v-for="p in preview.top_products" :key="p.product_id">
                     <td><strong>{{ p.product_name || p.product_id }}</strong></td>
-                    <td style="text-align: right" class="pi-mono">${{ formatNum(p.revenue) }}</td>
+                    <td style="text-align: right" class="pi-mono">₹{{ formatNum(p.revenue) }}</td>
                     <td style="text-align: right" class="pi-tabular">{{ formatNum(p.units) }}</td>
                   </tr>
                 </tbody>
@@ -326,7 +326,7 @@ const previewKpis = computed(() => {
   const list = [
     {
       label: 'Period Revenue',
-      value: `$${formatNum(k.revenue)}`,
+      value: `₹${formatNum(k.revenue)}`,
       sub: d.revenue_arrow ? `${d.revenue_arrow} vs prior period` : 'Selected period',
       tone: d.revenue_pct >= 0 ? 'pos' : d.revenue_pct < 0 ? 'danger' : 'neutral',
     },
@@ -334,7 +334,7 @@ const previewKpis = computed(() => {
   if (!authStore.isEmployee && k.profit !== null && k.profit !== undefined) {
     list.push({
       label: 'Period Profit',
-      value: `$${formatNum(k.profit)}`,
+      value: `₹${formatNum(k.profit)}`,
       sub: d.profit_arrow ? `${d.profit_arrow} vs prior period` : 'Net of unit cost',
       tone: d.profit_pct >= 0 ? 'pos' : d.profit_pct < 0 ? 'danger' : 'neutral',
     })
@@ -364,11 +364,11 @@ const reportTrendOption = computed(() => {
     },
     yAxis: {
       type: 'value',
-      axisLabel: { formatter: (v) => `$${Number(v).toLocaleString()}` },
+      axisLabel: { formatter: (v) => `₹${Number(v).toLocaleString('en-IN')}` },
     },
     series: [
       {
-        name: 'Daily Revenue ($)',
+        name: 'Daily Revenue (₹)',
         type: 'bar',
         barMaxWidth: 26,
         data: rows.map((r) => Number(r.revenue || 0)),
@@ -427,7 +427,7 @@ const sendForm = ref({
 })
 
 function formatNum(v) {
-  return Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })
+  return Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })
 }
 
 function formatDate(iso) {

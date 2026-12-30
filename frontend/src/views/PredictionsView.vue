@@ -63,7 +63,7 @@
                 secondary
                 @click="snapToOptimal"
               >
-                Snap to Recommended (${{ simProduct.optimal_price }})
+                Snap to Recommended (₹{{ simProduct.optimal_price }})
               </n-button>
               <n-button
                 v-if="authStore.canManage"
@@ -73,7 +73,7 @@
                 @click="applySimulatedPrice"
               >
                 <template #icon><Check :size="14" /></template>
-                Apply ${{ simPoint.price }}
+                Apply ₹{{ simPoint.price }}
               </n-button>
             </div>
           </div>
@@ -81,7 +81,7 @@
           <div class="sim-slider-band">
             <div class="sim-price-readout">
               <span class="sim-readout-label">Simulated Price</span>
-              <div class="sim-price-big pi-mono">${{ Number(simPoint.price).toFixed(2) }}</div>
+              <div class="sim-price-big pi-mono">₹{{ Number(simPoint.price).toFixed(2) }}</div>
               <span
                 class="sim-delta-pill pi-mono"
                 :class="Math.abs(simPoint.price - simProduct.optimal_price) < 0.01 ? 'is-opt' : 'is-diff'"
@@ -89,7 +89,7 @@
                 {{
                   Math.abs(simPoint.price - simProduct.optimal_price) < 0.01
                     ? '★ Optimal Sweet Spot'
-                    : `${simPoint.price > simProduct.optimal_price ? '+' : ''}$${(simPoint.price - simProduct.optimal_price).toFixed(2)} vs optimal`
+                    : `${simPoint.price > simProduct.optimal_price ? '+' : ''}₹${(simPoint.price - simProduct.optimal_price).toFixed(2)} vs optimal`
                 }}
               </span>
             </div>
@@ -104,9 +104,9 @@
                 step="1"
               />
               <div class="sim-scale pi-mono">
-                <span>Min ${{ simCurve[0]?.price }}</span>
-                <span class="sim-scale-opt">Recommended ${{ simProduct.optimal_price }}</span>
-                <span>Max ${{ simCurve[simCurve.length - 1]?.price }}</span>
+                <span>Min ₹{{ simCurve[0]?.price }}</span>
+                <span class="sim-scale-opt">Recommended ₹{{ simProduct.optimal_price }}</span>
+                <span>Max ₹{{ simCurve[simCurve.length - 1]?.price }}</span>
               </div>
             </div>
           </div>
@@ -120,7 +120,7 @@
 
             <div class="sim-metric-box highlight">
               <span class="sim-m-label">Projected Daily Revenue</span>
-              <strong class="sim-m-val pi-mono">${{ Number(simPoint.revenue || 0).toFixed(2) }}</strong>
+              <strong class="sim-m-val pi-mono">₹{{ Number(simPoint.revenue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</strong>
               <span class="sim-m-sub" :class="revDeltaPct >= 0 ? 'pos-txt' : 'muted-txt'">
                 {{ revDeltaPct >= 0 ? `+${revDeltaPct.toFixed(1)}%` : `${revDeltaPct.toFixed(1)}%` }} vs recommended
               </span>
@@ -129,7 +129,7 @@
             <div v-if="!authStore.isEmployee" class="sim-metric-box">
               <span class="sim-m-label">Projected Daily Profit</span>
               <strong class="sim-m-val pi-mono">
-                {{ simPoint.profit != null ? `$${Number(simPoint.profit).toFixed(2)}` : '—' }}
+                {{ simPoint.profit != null ? `₹${Number(simPoint.profit).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—' }}
               </strong>
               <span class="sim-m-sub">
                 {{ simPoint.profit != null && simPoint.revenue > 0 ? `${Math.round((simPoint.profit / simPoint.revenue) * 100)}% gross margin` : 'Set unit cost in catalog' }}
@@ -139,7 +139,7 @@
             <div class="sim-metric-box">
               <span class="sim-m-label">30-Day Revenue Run-Rate</span>
               <strong class="sim-m-val pi-mono">
-                ${{ Math.round((simPoint.revenue || 0) * 30).toLocaleString('en-US') }}
+                ₹{{ Math.round((simPoint.revenue || 0) * 30).toLocaleString('en-IN') }}
               </strong>
               <span class="sim-m-sub">At simulated price point</span>
             </div>
@@ -335,7 +335,7 @@ function askYuktiAboutCurve() {
     const label = simProduct.value.product_name || simProduct.value.product
     const price = simPoint.value?.price ?? simProduct.value.optimal_price
     uiStore.openAdvisor(
-      `Explain why $${simProduct.value.optimal_price} is recommended for ${label} (${simProduct.value.product}) and what happens if we price it at $${price}.`
+      `Explain why ₹${simProduct.value.optimal_price} is recommended for ${label} (${simProduct.value.product}) and what happens if we price it at ₹${price}.`
     )
   } else {
     uiStore.openAdvisor('Explain our current price recommendations and top revenue opportunities.')
@@ -371,7 +371,7 @@ async function applySimulatedPrice() {
   applyingSim.value = true
   try {
     await productsStore.applyRecommendedPrice(simProduct.value.product, simPoint.value.price)
-    toast.success(`Applied $${simPoint.value.price} to ${simProduct.value.product_name || simProduct.value.product}`)
+    toast.success(`Applied ₹${simPoint.value.price} to ${simProduct.value.product_name || simProduct.value.product}`)
   } catch (err) {
     toast.error(err.response?.data?.detail || 'Could not update catalog price')
   } finally {
@@ -387,7 +387,7 @@ const kpiItems = computed(() => {
   return [
     {
       label: p.product_results?.length > 1 ? 'Recommended Avg. Price' : 'Recommended Price',
-      value: `$${p.optimal_price}`,
+      value: `₹${p.optimal_price}`,
       badge: 'Optimal',
       tone: 'pos',
       sub: `Goal: Maximize ${goalLabel.value}`,
@@ -399,7 +399,7 @@ const kpiItems = computed(() => {
     },
     {
       label: 'Projected Daily Revenue',
-      value: `$${Number(p.expected_revenue || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })}`,
+      value: `₹${Number(p.expected_revenue || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`,
       sub: 'At recommended prices',
     },
     {
@@ -429,11 +429,11 @@ const activeCurve = computed(() => {
 
 const curveChartOption = computed(() => {
   const curve = activeCurve.value
-  const labels = curve.map((p) => `$${p.price}`)
+  const labels = curve.map((p) => `₹${p.price}`)
 
   const markLines = []
   if (selectedProduct.value !== 'all' && simProduct.value) {
-    const optLabel = `$${simProduct.value.optimal_price}`
+    const optLabel = `₹${simProduct.value.optimal_price}`
     if (labels.includes(optLabel)) {
       markLines.push({
         xAxis: optLabel,
@@ -442,7 +442,7 @@ const curveChartOption = computed(() => {
       })
     }
     if (simPoint.value && simSku.value === selectedProduct.value) {
-      const simLabel = `$${simPoint.value.price}`
+      const simLabel = `₹${simPoint.value.price}`
       if (labels.includes(simLabel) && simLabel !== optLabel) {
         markLines.push({
           xAxis: simLabel,
@@ -464,7 +464,7 @@ const curveChartOption = computed(() => {
       {
         type: 'value',
         position: 'left',
-        axisLabel: { formatter: (v) => `$${v}` },
+        axisLabel: { formatter: (v) => `₹${Number(v).toLocaleString('en-IN')}` },
       },
       {
         type: 'value',
@@ -475,7 +475,7 @@ const curveChartOption = computed(() => {
     ],
     series: [
       {
-        name: 'Daily Revenue ($)',
+        name: 'Daily Revenue (₹)',
         type: 'line',
         yAxisIndex: 0,
         smooth: 0.35,
@@ -534,12 +534,12 @@ const productColumns = computed(() => {
     {
       title: 'Recommended',
       key: 'optimal_price',
-      render: (r) => h('strong', { class: 'pi-mono', style: 'color:var(--brand)' }, `$${r.optimal_price}`),
+      render: (r) => h('strong', { class: 'pi-mono', style: 'color:var(--brand)' }, `₹${r.optimal_price}`),
     },
     {
       title: 'Stock-Safe Price',
       key: 'inventory_adjusted_price',
-      render: (r) => h('span', { class: 'pi-mono' }, r.inventory_adjusted_price != null ? `$${r.inventory_adjusted_price}` : '—'),
+      render: (r) => h('span', { class: 'pi-mono' }, r.inventory_adjusted_price != null ? `₹${r.inventory_adjusted_price}` : '—'),
     },
     {
       title: 'Daily Volume',
@@ -549,7 +549,7 @@ const productColumns = computed(() => {
     {
       title: 'Daily Revenue',
       key: 'expected_revenue',
-      render: (r) => h('span', { class: 'pi-mono' }, `$${r.expected_revenue?.toFixed(2)}`),
+      render: (r) => h('span', { class: 'pi-mono' }, `₹${Number(r.expected_revenue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`),
     },
   ]
 
@@ -557,7 +557,7 @@ const productColumns = computed(() => {
     cols.push({
       title: 'Daily Profit',
       key: 'expected_profit',
-      render: (r) => h('span', { class: 'pi-mono' }, r.expected_profit != null ? `$${r.expected_profit?.toFixed(2)}` : '—'),
+      render: (r) => h('span', { class: 'pi-mono' }, r.expected_profit != null ? `₹${Number(r.expected_profit).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'),
     })
   }
 
@@ -583,7 +583,7 @@ const productColumns = computed(() => {
         {
           size: 'tiny',
           quaternary: true,
-          onClick: () => uiStore.openAdvisor(`Explain why $${r.optimal_price} is recommended for ${r.product_name || r.product} (${r.product}).`),
+          onClick: () => uiStore.openAdvisor(`Explain why ₹${r.optimal_price} is recommended for ${r.product_name || r.product} (${r.product}).`),
         },
         { default: () => 'Ask Yukti' }
       ),
@@ -609,15 +609,15 @@ const productColumns = computed(() => {
 
 const curveColumns = computed(() => {
   const cols = [
-    { title: 'Candidate Price', key: 'price', render: (r) => h('span', { class: 'pi-mono' }, `$${r.price}`) },
+    { title: 'Candidate Price', key: 'price', render: (r) => h('span', { class: 'pi-mono' }, `₹${r.price}`) },
     { title: 'Est. Units / Day', key: 'predicted_demand', render: (r) => `${r.predicted_demand} units` },
-    { title: 'Est. Revenue / Day', key: 'revenue', render: (r) => h('span', { class: 'pi-mono' }, `$${r.revenue}`) },
+    { title: 'Est. Revenue / Day', key: 'revenue', render: (r) => h('span', { class: 'pi-mono' }, `₹${r.revenue}`) },
   ]
   if (!authStore.isEmployee) {
     cols.push({
       title: 'Est. Profit / Day',
       key: 'profit',
-      render: (r) => h('span', { class: 'pi-mono' }, r.profit != null ? `$${r.profit}` : '—'),
+      render: (r) => h('span', { class: 'pi-mono' }, r.profit != null ? `₹${r.profit}` : '—'),
     })
   }
   return cols
@@ -626,7 +626,7 @@ const curveColumns = computed(() => {
 async function applyPrice(productId, price) {
   try {
     await productsStore.applyRecommendedPrice(productId, price)
-    toast.success(`Updated ${productId} base price to $${price}`)
+    toast.success(`Updated ${productId} base price to ₹${price}`)
   } catch (err) {
     toast.error(err.response?.data?.detail || 'Could not apply price')
   }

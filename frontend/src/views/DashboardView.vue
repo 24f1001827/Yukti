@@ -94,7 +94,7 @@
                   <span>{{ drv.label }}</span>
                   <strong class="pi-mono" :class="drv.direction === 'up' ? 'pos-txt' : drv.direction === 'down' ? 'neg-txt' : ''">
                     <template v-if="drv.unit">{{ drv.impact }} {{ drv.unit }}</template>
-                    <template v-else>{{ drv.impact >= 0 ? '+' : '-' }}${{ Math.abs(drv.impact).toLocaleString('en-US', { maximumFractionDigits: 0 }) }} ({{ drv.share_pct }}%)</template>
+                    <template v-else>{{ drv.impact >= 0 ? '+' : '-' }}₹{{ Math.abs(drv.impact).toLocaleString('en-IN', { maximumFractionDigits: 0 }) }} ({{ drv.share_pct }}%)</template>
                   </strong>
                 </div>
                 <div class="driver-track">
@@ -384,15 +384,15 @@ const kpiItems = computed(() => {
   const base = [
     {
       label: 'Gross Revenue',
-      value: `$${Number(rev).toLocaleString('en-US', { maximumFractionDigits: 0 })}`,
+      value: `₹${Number(rev).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`,
       badge: orders > 0 ? 'Live' : null,
       tone: 'pos',
       sub: range,
     },
     {
       label: 'Total Orders',
-      value: Number(orders).toLocaleString('en-US'),
-      sub: orders > 0 ? `Avg. $${(rev / orders).toFixed(2)} basket` : 'Awaiting first order',
+      value: Number(orders).toLocaleString('en-IN'),
+      sub: orders > 0 ? `Avg. ₹${(rev / orders).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} basket` : 'Awaiting first order',
     },
   ]
 
@@ -401,7 +401,7 @@ const kpiItems = computed(() => {
     const margin = rev > 0 ? Math.round((prof / rev) * 100) : 0
     base.push({
       label: 'Net Profit',
-      value: `$${Number(prof).toLocaleString('en-US', { maximumFractionDigits: 0 })}`,
+      value: `₹${Number(prof).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`,
       badge: rev > 0 ? `${margin}% margin` : null,
       tone: margin >= 25 ? 'pos' : 'neutral',
       sub: 'After unit costs',
@@ -409,7 +409,7 @@ const kpiItems = computed(() => {
   } else {
     base.push({
       label: 'Unique Buyers',
-      value: Number(summary.value?.unique_customers ?? 0).toLocaleString('en-US'),
+      value: Number(summary.value?.unique_customers ?? 0).toLocaleString('en-IN'),
       sub: 'Distinct customer accounts',
     })
   }
@@ -429,7 +429,7 @@ const trendChartOption = computed(() => {
   const showProfit = !authStore.isEmployee && trendRows.value.some((r) => r.profit != null)
   const series = [
     {
-      name: 'Revenue',
+      name: 'Revenue (₹)',
       type: 'line',
       smooth: 0.35,
       symbol: 'circle',
@@ -456,7 +456,7 @@ const trendChartOption = computed(() => {
 
   if (showProfit) {
     series.push({
-      name: 'Net Profit',
+      name: 'Net Profit (₹)',
       type: 'line',
       smooth: 0.35,
       symbol: 'none',
@@ -476,7 +476,7 @@ const trendChartOption = computed(() => {
     yAxis: {
       type: 'value',
       axisLabel: {
-        formatter: (v) => `$${Number(v).toLocaleString()}`,
+        formatter: (v) => `₹${Number(v).toLocaleString('en-IN')}`,
       },
     },
     series,

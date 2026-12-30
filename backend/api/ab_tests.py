@@ -220,9 +220,9 @@ def create_ab_test(
 
     for price_val in (payload.variant_a_price, payload.variant_b_price):
         if product.min_price is not None and price_val < product.min_price:
-            raise HTTPException(status_code=400, detail=f"Price ${price_val} is below product min_price (${product.min_price})")
+            raise HTTPException(status_code=400, detail=f"Price ₹{price_val} is below product min_price (₹{product.min_price})")
         if product.max_price is not None and price_val > product.max_price:
-            raise HTTPException(status_code=400, detail=f"Price ${price_val} exceeds product max_price (${product.max_price})")
+            raise HTTPException(status_code=400, detail=f"Price ₹{price_val} exceeds product max_price (₹{product.max_price})")
 
     test = ABTest(
         user_id=ws_id,

@@ -309,9 +309,9 @@ def simulate_business_scenario(
 
         limit_warning = None
         if p.min_price is not None and sim_price < p.min_price:
-            limit_warning = f"Below min limit (${p.min_price})"
+            limit_warning = f"Below min limit (₹{p.min_price})"
         elif p.max_price is not None and sim_price > p.max_price:
-            limit_warning = f"Above max limit (${p.max_price})"
+            limit_warning = f"Above max limit (₹{p.max_price})"
 
         if curve:
             sim_daily_u = _interpolate_curve_demand(curve, sim_price) * demand_mult
@@ -511,7 +511,7 @@ def build_intelligence_feed(
                 severity = "positive" if pct >= 4 else ("critical" if pct <= -10 else ("warning" if pct < 0 else "info"))
                 primary = drivers[0]
                 sku_clause = (
-                    f" {top_sku['label']} ({top_sku['product_id']}) led the shift (${abs(top_sku['revenue_delta']):,.0f})."
+                    f" {top_sku['label']} ({top_sku['product_id']}) led the shift (₹{abs(top_sku['revenue_delta']):,.0f})."
                     if top_sku and abs(top_sku.get("revenue_delta", 0)) > 0
                     else ""
                 )
@@ -522,9 +522,9 @@ def build_intelligence_feed(
                     "category_label": "Revenue Root Cause",
                     "severity": severity,
                     "headline": f"Revenue {direction_word} {abs(pct):.1f}% over the latest {win}-day window",
-                    "metric_badge": f"{'+' if delta_val >= 0 else '-'}${abs(delta_val):,.0f}",
+                    "metric_badge": f"{'+' if delta_val >= 0 else '-'}₹{abs(delta_val):,.0f}",
                     "summary": (
-                        f"Comparing {b_start}→{b_end} (${rev_b:,.0f}) against {a_start}→{a_end} (${rev_a:,.0f}): "
+                        f"Comparing {b_start}→{b_end} (₹{rev_b:,.0f}) against {a_start}→{a_end} (₹{rev_a:,.0f}): "
                         f"{primary['label'].lower()} accounted for {primary['share_pct']}% of the movement.{sku_clause}"
                     ),
                     "drivers": drivers,
@@ -574,7 +574,7 @@ def build_intelligence_feed(
                 if len(urgent_stock) == 1
                 else f"{len(urgent_stock)} products risk stocking out before supplier replenishment arrives"
             ),
-            "metric_badge": f"${total_daily_risk:,.0f}/day at risk" if total_daily_risk > 0 else f"{worst['stock_on_hand']} units left",
+            "metric_badge": f"₹{total_daily_risk:,.0f}/day at risk" if total_daily_risk > 0 else f"{worst['stock_on_hand']} units left",
             "summary": (
                 f"Lowest runway: {worst['product_name']} ({worst['product_id']}) with {worst['stock_on_hand']} units on hand "
                 f"({worst['cover_days']} days cover). Place a purchase order or nudge price slightly upward to pace demand."
@@ -620,10 +620,10 @@ def build_intelligence_feed(
             "category_label": "Unusual Activity",
             "severity": "positive" if is_spike else "warning",
             "headline": f"Unusual daily revenue {'surge' if is_spike else 'dip'} on {recent_top['date']} ({'+' if mult_pct >= 0 else ''}{mult_pct}% vs normal)",
-            "metric_badge": f"${recent_top['revenue']:,.0f}",
+            "metric_badge": f"₹{recent_top['revenue']:,.0f}",
             "summary": (
-                f"Daily sales reached ${recent_top['revenue']:,.0f} ({recent_top['units']} units) compared to your typical "
-                f"${base_mean:,.0f}/day baseline. {cause_text}"
+                f"Daily sales reached ₹{recent_top['revenue']:,.0f} ({recent_top['units']} units) compared to your typical "
+                f"₹{base_mean:,.0f}/day baseline. {cause_text}"
             ),
             "drivers": [],
             "evidence": f"Cross-checked against promotions & business calendar · {len(anomalies)} unusual day(s) found",
@@ -641,10 +641,10 @@ def build_intelligence_feed(
             "category_label": "Customer Retention",
             "severity": "warning",
             "headline": f"{retention['at_risk_count']} repeat buyer(s) are overdue past their usual reorder cycle",
-            "metric_badge": f"${retention['at_risk_historical_revenue']:,.0f} LTV",
+            "metric_badge": f"₹{retention['at_risk_historical_revenue']:,.0f} LTV",
             "summary": (
                 f"Top overdue account: {top_risk['customer_name']} ({top_risk['orders_count']} past orders, "
-                f"${top_risk['total_spent']:,.0f} spent) typically reorders every {top_risk['avg_cycle_days']} days "
+                f"₹{top_risk['total_spent']:,.0f} spent) typically reorders every {top_risk['avg_cycle_days']} days "
                 f"but has been inactive for {top_risk['days_since_last_order']} days."
             ),
             "drivers": [],
@@ -679,16 +679,16 @@ def build_intelligence_feed(
                 "category": "pricing",
                 "category_label": "Pricing Opportunity",
                 "severity": "info",
-                "headline": f"Opportunity to {move_dir} {cat_p.product_name} from ${cat_p.base_price:.2f} to ${rec_p:.2f}",
-                "metric_badge": f"${float(pr.get('expected_revenue') or 0):,.0f}/day est.",
+                "headline": f"Opportunity to {move_dir} {cat_p.product_name} from ₹{cat_p.base_price:.2f} to ₹{rec_p:.2f}",
+                "metric_badge": f"₹{float(pr.get('expected_revenue') or 0):,.0f}/day est.",
                 "summary": (
-                    f"Demand sensitivity and live inventory cover point to ${rec_p:.2f} as the sweet-spot price "
-                    f"(currently ${cat_p.base_price:.2f}), projecting ~{pr.get('predicted_demand')} units/day within your catalog price limits."
+                    f"Demand sensitivity and live inventory cover point to ₹{rec_p:.2f} as the sweet-spot price "
+                    f"(currently ₹{cat_p.base_price:.2f}), projecting ~{pr.get('predicted_demand')} units/day within your catalog price limits."
                 ),
                 "drivers": [],
                 "evidence": f"Forecast run #{latest_pred.training_job_id[:8]} · Goal: Maximize {(latest_pred.optimization_objective or 'revenue').title()}",
                 "primary_action": {"label": "Open Price Simulator", "route": f"/predictions/{latest_pred.training_job_id}"},
-                "ask_prompt": f"Explain why ${rec_p:.2f} is recommended for {cat_p.product_name} ({cat_p.product_id}) and propose applying it if appropriate.",
+                "ask_prompt": f"Explain why ₹{rec_p:.2f} is recommended for {cat_p.product_name} ({cat_p.product_id}) and propose applying it if appropriate.",
             })
 
     return {
