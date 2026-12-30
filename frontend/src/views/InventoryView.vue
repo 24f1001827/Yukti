@@ -60,7 +60,7 @@
           Current stock: <strong class="pi-mono">{{ restockTarget?.stock_on_hand ?? 0 }}</strong> ·
           Suggested order: <strong class="pi-mono">{{ restockTarget?.recommended_order_qty ?? '—' }}</strong>
         </p>
-        <n-form-item label="Units Received">
+        <n-form-item label="Units Received" show-require-mark>
           <n-input-number v-model:value="restockQty" :min="1" style="width: 100%" />
         </n-form-item>
       </n-form>

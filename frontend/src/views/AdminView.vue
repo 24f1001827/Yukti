@@ -327,19 +327,19 @@ python manage_admin.py create ops@yourdomain.com --name "Ops Admin" --password "
     <!-- Provision Pilot Workspace Modal -->
     <n-modal v-model:show="showProvisionModal" preset="card" title="Provision New Workspace" style="width: 480px">
       <div class="modal-form">
-        <label>Workspace / Owner Name</label>
+        <label>Workspace / Owner Name <span class="pi-req" aria-hidden="true">*</span></label>
         <n-input v-model:value="provForm.name" placeholder="e.g. Aarav Roasters Pvt Ltd" />
 
-        <label>Owner Email</label>
+        <label>Owner Email <span class="pi-req" aria-hidden="true">*</span></label>
         <n-input v-model:value="provForm.email" placeholder="owner@company.com" />
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
           <div>
-            <label>Initial Password (min. 8 chars)</label>
+            <label>Initial Password (min. 8 chars) <span class="pi-req" aria-hidden="true">*</span></label>
             <n-input v-model:value="provForm.password" type="password" show-password-on="click" placeholder="••••••••" />
           </div>
           <div>
-            <label>Account Role</label>
+            <label>Account Role <span class="pi-req" aria-hidden="true">*</span></label>
             <n-select
               v-model:value="provForm.role"
               :options="[
@@ -374,7 +374,7 @@ python manage_admin.py create ops@yourdomain.com --name "Ops Admin" --password "
         <p style="margin: 0; font-size: 12.5px; color: var(--ink-3)">
           Set a new password for <strong style="color: var(--ink)">{{ pwTarget?.email }}</strong>.
         </p>
-        <label>New Password (min. 8 characters)</label>
+        <label>New Password (min. 8 characters) <span class="pi-req" aria-hidden="true">*</span></label>
         <n-input v-model:value="newPasswordVal" type="password" show-password-on="click" placeholder="••••••••" />
         <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px">
           <n-button @click="showPwModal = false">Cancel</n-button>

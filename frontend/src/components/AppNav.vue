@@ -141,11 +141,11 @@
         <div class="prof-section">
           <h4 class="prof-heading">Profile Details</h4>
           <div class="prof-field">
-            <label>Name / Business Display Name</label>
+            <label>Name / Business Display Name <span class="pi-req" aria-hidden="true">*</span></label>
             <n-input v-model:value="profileForm.name" placeholder="e.g. Aarav Sharma" maxlength="100" />
           </div>
           <div class="prof-field">
-            <label>Mobile Number</label>
+            <label>Mobile Number <span style="font-weight: 450; color: var(--ink-3)">(optional)</span></label>
             <n-input v-model:value="profileForm.phone" placeholder="e.g. +91 98765 43210" maxlength="24" />
           </div>
           <div class="prof-actions">
@@ -167,7 +167,7 @@
         <div class="prof-section">
           <h4 class="prof-heading">Change Password</h4>
           <div class="prof-field">
-            <label>Current Password</label>
+            <label>Current Password <span class="pi-req" aria-hidden="true">*</span></label>
             <n-input
               v-model:value="pwForm.current_password"
               type="password"
@@ -176,7 +176,7 @@
             />
           </div>
           <div class="prof-field">
-            <label>New Password (min. 8 characters)</label>
+            <label>New Password (min. 8 characters) <span class="pi-req" aria-hidden="true">*</span></label>
             <n-input
               v-model:value="pwForm.new_password"
               type="password"
@@ -185,7 +185,7 @@
             />
           </div>
           <div class="prof-field">
-            <label>Confirm New Password</label>
+            <label>Confirm New Password <span class="pi-req" aria-hidden="true">*</span></label>
             <n-input
               v-model:value="pwForm.confirm_password"
               type="password"

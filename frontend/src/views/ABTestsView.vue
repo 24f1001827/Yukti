@@ -135,10 +135,10 @@
     <!-- Create Modal -->
     <n-modal v-model:show="showModal" preset="card" title="New Price Experiment" style="width: 500px">
       <n-form label-placement="top">
-        <n-form-item label="Experiment Name">
+        <n-form-item label="Experiment Name" show-require-mark>
           <n-input v-model:value="form.name" placeholder="e.g. Espresso Spring Price Test" />
         </n-form-item>
-        <n-form-item label="Product">
+        <n-form-item label="Product" show-require-mark>
           <n-select
             v-model:value="form.product_id"
             :options="productOptions"
@@ -147,15 +147,15 @@
           />
         </n-form-item>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
-          <n-form-item label="Option A Price ($)">
+          <n-form-item label="Option A Price ($)" show-require-mark>
             <n-input-number v-model:value="form.variant_a_price" :min="0.01" style="width: 100%" />
           </n-form-item>
-          <n-form-item label="Option B Price ($)">
+          <n-form-item label="Option B Price ($)" show-require-mark>
             <n-input-number v-model:value="form.variant_b_price" :min="0.01" style="width: 100%" />
           </n-form-item>
         </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
-          <n-form-item label="Start Live With">
+          <n-form-item label="Start Live With" show-require-mark>
             <n-select
               v-model:value="form.active_variant"
               :options="[
@@ -164,7 +164,7 @@
               ]"
             />
           </n-form-item>
-          <n-form-item label="Success Goal">
+          <n-form-item label="Success Goal" show-require-mark>
             <n-select
               v-model:value="form.target_metric"
               :options="[
@@ -175,7 +175,7 @@
             />
           </n-form-item>
         </div>
-        <n-form-item label="Start Date">
+        <n-form-item label="Start Date" show-require-mark>
           <n-input v-model:value="form.start_date" placeholder="YYYY-MM-DD" />
         </n-form-item>
       </n-form>

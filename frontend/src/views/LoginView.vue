@@ -32,13 +32,13 @@
         </div>
 
         <label class="f-label">
-          <span>Work email</span>
+          <span>Work email <span class="pi-req" aria-hidden="true">*</span></span>
           <input v-model.trim="form.email" type="email" autocomplete="email" placeholder="you@company.com" required />
         </label>
 
         <label class="f-label">
           <div class="f-label-row">
-            <span>Password</span>
+            <span>Password <span class="pi-req" aria-hidden="true">*</span></span>
             <RouterLink
               class="forgot-link"
               :to="{ name: 'forgot-password', query: form.email ? { email: form.email } : undefined }"

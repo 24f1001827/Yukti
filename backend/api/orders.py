@@ -408,12 +408,12 @@ def download_template(current_user: User = Depends(get_current_user)):
     output = StringIO()
     writer = csv.writer(output)
     writer.writerow([
-        "customer_name", "customer_phone", "order_time", "channel",
+        "customer_name", "customer_phone", "customer_email", "order_time", "channel",
         "is_promotion", "product_id", "quantity", "unit_price", "unit_cost", "inventory_level",
     ])
-    writer.writerow(["Aarav Sharma", "9876543210", "2025-01-15 10:30:00", "in-store", "0", "P001", "2", "29.99", "15.00", "200"])
-    writer.writerow(["Aarav Sharma", "9876543210", "2025-01-15 10:30:00", "in-store", "0", "P002", "1", "49.99", "25.00", "150"])
-    writer.writerow(["Priya Nair", "9123456789", "2025-01-15 14:00:00", "online", "1", "P001", "3", "24.99", "15.00", "197"])
+    writer.writerow(["Aarav Sharma", "9876543210", "", "2025-01-15 10:30:00", "in-store", "0", "P001", "2", "29.99", "15.00", "200"])
+    writer.writerow(["Aarav Sharma", "9876543210", "", "2025-01-15 10:30:00", "in-store", "0", "P002", "1", "49.99", "25.00", "150"])
+    writer.writerow(["Priya Nair", "9123456789", "priya@example.com", "2025-01-15 14:00:00", "online", "1", "P001", "3", "24.99", "15.00", "197"])
     output.seek(0)
     return StreamingResponse(
         iter([output.getvalue()]),

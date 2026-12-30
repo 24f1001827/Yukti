@@ -279,6 +279,17 @@ button {
   color: var(--danger);
 }
 
+/* Compulsory Form Field Indicator (Red Asterisk) */
+.pi-req {
+  display: inline !important;
+  margin-left: 3px;
+  margin-bottom: 0 !important;
+  color: var(--danger) !important;
+  font-weight: 700;
+  font-style: normal;
+  line-height: 1;
+}
+
 /* Naive UI Table Refinement */
 .n-data-table .n-data-table-th {
   font-size: 11px !important;

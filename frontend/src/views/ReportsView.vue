@@ -200,36 +200,36 @@
     <!-- Schedule Modal -->
     <n-modal v-model:show="showScheduleModal" preset="card" :title="editingId ? 'Edit Schedule' : 'New Report Schedule'" style="width: 540px">
       <div class="modal-form">
-        <label>Schedule Name</label>
+        <label>Schedule Name <span class="pi-req" aria-hidden="true">*</span></label>
         <n-input v-model:value="form.name" placeholder="e.g. Monday Executive Summary" />
 
         <div class="two-col">
           <div>
-            <label>Frequency</label>
+            <label>Frequency <span class="pi-req" aria-hidden="true">*</span></label>
             <n-select v-model:value="form.frequency" :options="frequencyOptions" />
           </div>
           <div>
-            <label>Send Time (HH:MM)</label>
+            <label>Send Time (HH:MM) <span class="pi-req" aria-hidden="true">*</span></label>
             <n-input v-model:value="form.send_time" placeholder="09:00" />
           </div>
         </div>
 
         <div v-if="form.frequency !== 'daily'" class="two-col">
           <div v-if="form.frequency === 'weekly'">
-            <label>Day of Week</label>
+            <label>Day of Week <span class="pi-req" aria-hidden="true">*</span></label>
             <n-select v-model:value="form.day_of_week" :options="weekdayOptions" />
           </div>
           <div v-if="form.frequency === 'monthly'">
-            <label>Day of Month (1–28)</label>
+            <label>Day of Month (1–28) <span class="pi-req" aria-hidden="true">*</span></label>
             <n-input-number v-model:value="form.day_of_month" :min="1" :max="28" style="width: 100%" />
           </div>
           <div>
-            <label>Timezone</label>
+            <label>Timezone <span class="pi-req" aria-hidden="true">*</span></label>
             <n-input v-model:value="form.timezone" placeholder="Asia/Kolkata" />
           </div>
         </div>
 
-        <label>Recipients (comma-separated emails)</label>
+        <label>Recipients (comma-separated emails) <span class="pi-req" aria-hidden="true">*</span></label>
         <n-input v-model:value="form.recipientsText" placeholder="owner@company.com, team@company.com" />
 
         <label>Included Sections</label>
@@ -254,15 +254,15 @@
     <!-- Send Now Modal -->
     <n-modal v-model:show="showSendModal" preset="card" title="Email Report Now" style="width: 440px">
       <div class="modal-form">
-        <label>Recipients (comma-separated)</label>
+        <label>Recipients (comma-separated) <span class="pi-req" aria-hidden="true">*</span></label>
         <n-input v-model:value="sendForm.recipientsText" placeholder="you@company.com" />
         <div class="two-col">
           <div>
-            <label>Period Start</label>
+            <label>Period Start <span class="pi-req" aria-hidden="true">*</span></label>
             <n-input v-model:value="sendForm.period_start" placeholder="YYYY-MM-DD" />
           </div>
           <div>
-            <label>Period End</label>
+            <label>Period End <span class="pi-req" aria-hidden="true">*</span></label>
             <n-input v-model:value="sendForm.period_end" placeholder="YYYY-MM-DD" />
           </div>
         </div>

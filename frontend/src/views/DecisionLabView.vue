@@ -540,7 +540,11 @@ const customerColumns = computed(() => [
     render: (r) => h('div', { style: 'display:flex;flex-direction:column' }, [
       h('strong', { style: 'font-size:12.5px;color:var(--ink)' }, r.customer_name),
       (r.customer_phone || r.customer_email)
-        ? h('span', { class: 'pi-mono', style: 'font-size:11px;color:var(--ink-3)' }, r.customer_phone || r.customer_email)
+        ? h(
+            'span',
+            { class: 'pi-mono', style: 'font-size:11px;color:var(--ink-3)' },
+            [r.customer_phone, r.customer_email].filter(Boolean).join(' · ')
+          )
         : null,
     ]),
   },

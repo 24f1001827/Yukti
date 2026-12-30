@@ -74,10 +74,10 @@
     <n-modal v-model:show="showModal" preset="card" :title="editingId ? 'Edit Product' : 'Add Product'" style="width: 580px">
       <n-form :model="form" label-placement="top">
         <n-grid :cols="2" :x-gap="14">
-          <n-form-item-gi label="SKU / Product ID *">
+          <n-form-item-gi label="SKU / Product ID" show-require-mark>
             <n-input v-model:value="form.product_id" :disabled="!!editingId" placeholder="e.g. P001" />
           </n-form-item-gi>
-          <n-form-item-gi label="Product Name *">
+          <n-form-item-gi label="Product Name" show-require-mark>
             <n-input v-model:value="form.product_name" placeholder="e.g. Espresso Beans 1kg" />
           </n-form-item-gi>
           <n-form-item-gi label="Category">

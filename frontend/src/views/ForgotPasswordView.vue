@@ -62,7 +62,7 @@
           </div>
 
           <label class="f-label">
-            <span>Work email</span>
+            <span>Work email <span class="pi-req" aria-hidden="true">*</span></span>
             <input
               v-model.trim="email"
               type="email"

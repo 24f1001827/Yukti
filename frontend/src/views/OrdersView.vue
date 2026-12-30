@@ -119,7 +119,7 @@
           <!-- Interactive Column Mapping Grid -->
           <div class="mapping-grid">
             <div class="map-field">
-              <label>Product Name <span class="req-hint">or SKU</span></label>
+              <label>Product Name <span class="pi-req" aria-hidden="true">*</span> <span class="req-hint">(or SKU)</span></label>
               <n-select
                 v-model:value="editableMapping.product_name"
                 size="small"
@@ -143,7 +143,7 @@
             </div>
 
             <div class="map-field">
-              <label>Quantity <span class="req-star">*</span></label>
+              <label>Quantity <span class="pi-req" aria-hidden="true">*</span></label>
               <n-select
                 v-model:value="editableMapping.quantity"
                 size="small"
@@ -156,7 +156,7 @@
 
             <div class="map-field">
               <div class="map-label-row">
-                <label>Price / Amount <span class="req-star">*</span></label>
+                <label>Price / Amount <span class="pi-req" aria-hidden="true">*</span></label>
                 <div class="mini-toggle">
                   <button
                     type="button"
@@ -242,6 +242,18 @@
               <label>Customer Mobile</label>
               <n-select
                 v-model:value="editableMapping.customer_phone"
+                size="small"
+                clearable
+                placeholder="— Optional —"
+                :options="columnSelectOptions"
+                @update:value="refreshPreview"
+              />
+            </div>
+
+            <div class="map-field">
+              <label>Customer Email</label>
+              <n-select
+                v-model:value="editableMapping.customer_email"
                 size="small"
                 clearable
                 placeholder="— Optional —"
@@ -420,6 +432,7 @@
             </p>
           </div>
           <div v-if="authStore.canManage" class="calendar-form">
+            <span class="cal-date-lbl">Date <span class="pi-req" aria-hidden="true">*</span></span>
             <n-input v-model:value="calendarForm.date" placeholder="YYYY-MM-DD" style="width: 150px" />
             <n-checkbox v-model:checked="calendarForm.is_closed">Closed</n-checkbox>
             <n-checkbox v-model:checked="calendarForm.is_holiday">Holiday</n-checkbox>
@@ -437,23 +450,35 @@
       <n-form label-placement="top">
         <n-grid :cols="2" :x-gap="14">
           <n-form-item-gi label="Customer Name">
-            <n-input v-model:value="orderForm.customer_name" placeholder="e.g. Rajesh Kumar" />
+            <n-input v-model:value="orderForm.customer_name" placeholder="e.g. Rajesh Kumar (optional)" />
           </n-form-item-gi>
           <n-form-item-gi label="Customer Mobile Number">
-            <n-input v-model:value="orderForm.customer_phone" placeholder="e.g. 98765 43210" />
+            <n-input v-model:value="orderForm.customer_phone" placeholder="e.g. 98765 43210 (optional)" />
           </n-form-item-gi>
-          <n-form-item-gi label="Order Timestamp">
+          <n-form-item-gi label="Customer Email (Optional)">
+            <n-input v-model:value="orderForm.customer_email" placeholder="e.g. billing@client.com" />
+          </n-form-item-gi>
+          <n-form-item-gi label="Order Timestamp" show-require-mark>
             <n-date-picker v-model:value="orderForm.order_time" type="datetime" style="width: 100%" />
           </n-form-item-gi>
           <n-form-item-gi label="Sales Channel">
-            <n-select v-model:value="orderForm.channel" :options="channelOptions" clearable />
+            <n-select v-model:value="orderForm.channel" :options="channelOptions" clearable placeholder="Optional" />
           </n-form-item-gi>
-          <n-form-item-gi :span="2">
+          <n-form-item-gi style="display: flex; align-items: center; padding-top: 22px">
             <n-checkbox v-model:checked="orderForm.is_promotion">Promotional discount applied</n-checkbox>
           </n-form-item-gi>
         </n-grid>
 
         <n-divider>Line Items</n-divider>
+
+        <div class="line-item-head">
+          <span style="flex: 2">Product <span class="pi-req" aria-hidden="true">*</span></span>
+          <span style="width: 82px">Qty <span class="pi-req" aria-hidden="true">*</span></span>
+          <span style="width: 110px">Unit Price ($) <span class="pi-req" aria-hidden="true">*</span></span>
+          <span v-if="!authStore.isEmployee" style="width: 110px">Unit Cost ($)</span>
+          <span style="width: 92px">Stock</span>
+          <span style="width: 34px"></span>
+        </div>
 
         <div v-for="(item, i) in orderForm.line_items" :key="i" class="line-item-row">
           <n-select
@@ -492,11 +517,12 @@
       <div v-if="selectedOrder">
         <n-descriptions bordered :column="2" size="small">
           <n-descriptions-item label="Customer">{{ selectedOrder.customer_name || 'Walk-in' }}</n-descriptions-item>
-          <n-descriptions-item label="Mobile">{{ selectedOrder.customer_phone || selectedOrder.customer_email || '—' }}</n-descriptions-item>
-          <n-descriptions-item label="Date">{{ new Date(selectedOrder.order_time).toLocaleString() }}</n-descriptions-item>
+          <n-descriptions-item label="Mobile">{{ selectedOrder.customer_phone || '—' }}</n-descriptions-item>
+          <n-descriptions-item label="Email">{{ selectedOrder.customer_email || '—' }}</n-descriptions-item>
           <n-descriptions-item label="Channel">{{ selectedOrder.channel || '—' }}</n-descriptions-item>
+          <n-descriptions-item label="Date">{{ new Date(selectedOrder.order_time).toLocaleString() }}</n-descriptions-item>
           <n-descriptions-item label="Revenue">${{ selectedOrder.total_revenue?.toFixed(2) }}</n-descriptions-item>
-          <n-descriptions-item v-if="!authStore.isEmployee" label="Profit">
+          <n-descriptions-item v-if="!authStore.isEmployee" label="Profit" :span="2">
             {{ selectedOrder.total_profit != null ? `$${selectedOrder.total_profit.toFixed(2)}` : '—' }}
           </n-descriptions-item>
         </n-descriptions>
@@ -813,6 +839,7 @@ const productOptions = computed(() =>
 const orderForm = ref({
   customer_name: '',
   customer_phone: '',
+  customer_email: '',
   order_time: Date.now(),
   channel: null,
   is_promotion: false,
@@ -837,13 +864,18 @@ const orderColumns = computed(() => {
     {
       title: 'Customer',
       key: 'customer_name',
-      render: (r) =>
-        h('div', { style: 'display:flex;flex-direction:column' }, [
-          h('span', null, r.customer_name || r.customer_phone || 'Walk-in'),
-          r.customer_phone && r.customer_name
-            ? h('span', { class: 'pi-mono', style: 'font-size:11px;color:var(--ink-3)' }, r.customer_phone)
+      render: (r) => {
+        const primary = r.customer_name || r.customer_phone || r.customer_email || 'Walk-in'
+        const subParts = []
+        if (r.customer_phone && r.customer_phone !== primary) subParts.push(r.customer_phone)
+        if (r.customer_email && r.customer_email !== primary) subParts.push(r.customer_email)
+        return h('div', { style: 'display:flex;flex-direction:column' }, [
+          h('span', null, primary),
+          subParts.length
+            ? h('span', { class: 'pi-mono', style: 'font-size:11px;color:var(--ink-3)' }, subParts.join(' · '))
             : null,
-        ]),
+        ])
+      },
     },
     { title: 'Items', key: 'items', render: (r) => `${r.items?.length || 0} item(s)` },
     { title: 'Revenue', key: 'total_revenue', render: (r) => h('strong', { class: 'pi-mono' }, `$${(r.total_revenue ?? 0).toFixed(2)}`) },
@@ -896,7 +928,12 @@ const customerColumns = [
   {
     title: 'Mobile Number',
     key: 'customer_phone',
-    render: (r) => h('span', { class: 'pi-mono' }, r.customer_phone || r.customer_email || '—'),
+    render: (r) => h('span', { class: 'pi-mono' }, r.customer_phone || '—'),
+  },
+  {
+    title: 'Email',
+    key: 'customer_email',
+    render: (r) => h('span', { class: 'pi-mono', style: 'font-size:12px;color:var(--ink-2)' }, r.customer_email || '—'),
   },
   { title: 'Orders', key: 'total_orders' },
   { title: 'Total Spent', key: 'total_spent', render: (r) => h('strong', { class: 'pi-mono' }, `$${(r.total_spent ?? 0).toFixed(2)}`) },
@@ -955,8 +992,9 @@ async function submitOrder() {
   submitting.value = true
   try {
     await ordersStore.createOrder({
-      customer_name: orderForm.value.customer_name || null,
-      customer_phone: orderForm.value.customer_phone || null,
+      customer_name: orderForm.value.customer_name?.trim() || null,
+      customer_phone: orderForm.value.customer_phone?.trim() || null,
+      customer_email: orderForm.value.customer_email?.trim() || null,
       order_time: new Date(orderForm.value.order_time).toISOString(),
       channel: orderForm.value.channel,
       is_promotion: orderForm.value.is_promotion,
@@ -969,6 +1007,7 @@ async function submitOrder() {
     orderForm.value = {
       customer_name: '',
       customer_phone: '',
+      customer_email: '',
       order_time: Date.now(),
       channel: null,
       is_promotion: false,
@@ -1398,11 +1437,27 @@ onMounted(async () => {
   box-shadow: var(--shadow-xs);
 }
 
+.line-item-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
 .line-item-row {
   display: flex;
   gap: 8px;
   align-items: center;
   margin-bottom: 10px;
+}
+
+.cal-date-lbl {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 .order-totals {

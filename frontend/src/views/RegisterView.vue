@@ -35,12 +35,12 @@
 
         <form @submit.prevent="submit">
           <label class="f-label">
-            <span>Full name / Business name</span>
+            <span>Full name / Business name <span class="pi-req" aria-hidden="true">*</span></span>
             <input v-model.trim="form.name" type="text" autocomplete="name" placeholder="Aarav Sharma" required minlength="2" maxlength="100" :disabled="!registrationEnabled" />
           </label>
 
           <label class="f-label">
-            <span>Work email</span>
+            <span>Work email <span class="pi-req" aria-hidden="true">*</span></span>
             <input v-model.trim="form.email" type="email" autocomplete="email" placeholder="you@company.com" required :disabled="!registrationEnabled" />
           </label>
 
@@ -60,7 +60,7 @@
           </label>
 
           <label class="f-label">
-            <span>Password</span>
+            <span>Password <span class="pi-req" aria-hidden="true">*</span></span>
             <div class="pw-wrap">
               <input
                 v-model="form.password"
@@ -86,7 +86,7 @@
           </label>
 
           <label class="f-label">
-            <span>Confirm password</span>
+            <span>Confirm password <span class="pi-req" aria-hidden="true">*</span></span>
             <div class="pw-wrap">
               <input
                 v-model="confirmPassword"

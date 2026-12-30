@@ -61,7 +61,7 @@
           </div>
 
           <label class="f-label">
-            <span>New password</span>
+            <span>New password <span class="pi-req" aria-hidden="true">*</span></span>
             <div class="pw-wrap">
               <input
                 v-model="newPassword"
@@ -93,7 +93,7 @@
           </div>
 
           <label class="f-label">
-            <span>Confirm new password</span>
+            <span>Confirm new password <span class="pi-req" aria-hidden="true">*</span></span>
             <div class="pw-wrap">
               <input
                 v-model="confirmPassword"

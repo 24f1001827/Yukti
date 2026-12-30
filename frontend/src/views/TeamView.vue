@@ -119,11 +119,11 @@
 
     <n-modal v-model:show="showModal" preset="card" title="Add Staff Member" style="width: 440px">
       <div class="modal-form">
-        <label>Full Name</label>
+        <label>Full Name <span class="pi-req" aria-hidden="true">*</span></label>
         <n-input v-model:value="form.name" placeholder="e.g. Priya Sharma" />
-        <label>Work Email</label>
+        <label>Work Email <span class="pi-req" aria-hidden="true">*</span></label>
         <n-input v-model:value="form.email" placeholder="priya@company.com" />
-        <label>Temporary Password (min. 8 characters)</label>
+        <label>Temporary Password (min. 8 characters) <span class="pi-req" aria-hidden="true">*</span></label>
         <n-input v-model:value="form.password" type="password" show-password-on="click" placeholder="••••••••" />
         <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px">
           <n-button @click="showModal = false">Cancel</n-button>
@@ -137,7 +137,7 @@
         <p style="margin: 0 0 4px; font-size: 12.5px; color: var(--ink-3)">
           Set a new password for <strong style="color: var(--ink)">{{ resetTarget?.email }}</strong>.
         </p>
-        <label>New Password (min. 8 characters)</label>
+        <label>New Password (min. 8 characters) <span class="pi-req" aria-hidden="true">*</span></label>
         <n-input v-model:value="resetPasswordValue" type="password" show-password-on="click" placeholder="••••••••" />
         <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px">
           <n-button @click="showResetModal = false">Cancel</n-button>
